@@ -143,29 +143,26 @@ export function CustomPricingSection({
     });
   }, [user?.email]);
 
-  // Restore recent local submitted state (production parity)
+  // Restore session lock immediately on mount (survives reload for this browser session)
   React.useEffect(() => {
-    const profileKey = (user?.email || "").toLowerCase().trim();
-    if (!profileKey || typeof window === "undefined") return;
+    if (typeof window === "undefined") return;
     queueMicrotask(() => {
       try {
-        const dismissed = sessionStorage.getItem(`xurl_proposal_dismissed_${profileKey}`);
-        if (dismissed === "true") return;
-        const saved = localStorage.getItem(`xurl_active_proposal_${profileKey}`);
-        if (saved) {
-          const parsed = JSON.parse(saved) as {
+        const locked = sessionStorage.getItem("xurl_proposal_session_locked") === "true";
+        if (!locked) return;
+        const rawPayload = sessionStorage.getItem("xurl_proposal_session_payload");
+        if (rawPayload) {
+          const parsed = JSON.parse(rawPayload) as {
             email?: string;
             links?: number;
             price?: number;
-            submittedAt?: number;
           };
-          if (parsed?.submittedAt && Date.now() - parsed.submittedAt < 24 * 60 * 60 * 1000) {
-            setLastSubmitted({
-              email: parsed.email || profileKey,
-              links: Number(parsed.links) || 50_000,
-              price: Number(parsed.price) || 1_499,
-            });
-          }
+          setLastSubmitted({
+            email: parsed.email || user?.email || "",
+            links: Number(parsed.links) || 50_000,
+            price: Number(parsed.price) || 1_499,
+          });
+          setSubmitted(true);
         }
       } catch {
         // Ignore storage errors
@@ -239,6 +236,10 @@ export function CustomPricingSection({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitted || submitting) {
+      toast.info("Proposal already submitted for this session.");
+      return;
+    }
     const emailToUse = (email.trim() || user?.email || "").toLowerCase();
     if (!emailToUse || !emailToUse.includes("@")) {
       toast.error("Please enter a valid email address.");
@@ -276,35 +277,38 @@ export function CustomPricingSection({
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        toast.error(data?.message || "Could not submit your proposal. Please try again.");
+        if (res.status === 429) {
+          toast.error(data?.message || "Rate limit reached. Please wait before submitting again.");
+        } else {
+          toast.error(data?.message || "Could not submit your proposal. Please try again.");
+        }
         return;
       }
 
-      setLastSubmitted({
+      const payload = {
         email: emailToUse,
         links: numericLinks,
         price: numericPrice,
-      });
+      };
+      setLastSubmitted(payload);
       setSubmitted(true);
       toast.success("Custom pricing proposal submitted!", {
         description:
-          "Our team will review your proposal and render your curated plan directly onto your account.",
+          "Locked for this session while our team reviews your request.",
       });
       fireConfettiBurst({ count: 56, durationMs: 1450 });
 
       try {
-        localStorage.setItem(
-          `xurl_active_proposal_${emailToUse}`,
+        sessionStorage.setItem("xurl_proposal_session_locked", "true");
+        sessionStorage.setItem(
+          "xurl_proposal_session_payload",
           JSON.stringify({
-            links: numericLinks,
-            price: numericPrice,
-            email: emailToUse,
+            ...payload,
             company: company.trim() || null,
             notes: notes.trim() || null,
             submittedAt: Date.now(),
           })
         );
-        sessionStorage.removeItem(`xurl_proposal_dismissed_${emailToUse}`);
       } catch {
         // Ignore storage errors
       }
@@ -315,19 +319,6 @@ export function CustomPricingSection({
     } finally {
       setSubmitting(false);
     }
-  };
-
-  const resetSubmission = () => {
-    const profileKey = (user?.email || email || "").toLowerCase().trim();
-    if (typeof window !== "undefined" && profileKey) {
-      try {
-        localStorage.removeItem(`xurl_active_proposal_${profileKey}`);
-        sessionStorage.setItem(`xurl_proposal_dismissed_${profileKey}`, "true");
-      } catch {
-        // Ignore storage errors
-      }
-    }
-    setSubmitted(false);
   };
 
   return (
@@ -357,11 +348,11 @@ export function CustomPricingSection({
           style={{ background: cardSpotlight }}
         />
 
-        <div className="relative z-10 p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+        <div className="relative z-10 p-5 sm:p-7 lg:p-8 grid grid-cols-1 lg:grid-cols-[1.08fr_1.18fr_auto] gap-5 sm:gap-6 lg:gap-6 xl:gap-8 items-center">
           {/* Left: Identity & flexible price */}
-          <div className="lg:col-span-4 space-y-3">
+          <div className="min-w-0 space-y-2.5">
             <div className="flex items-center gap-2.5 flex-wrap">
-              <h3 className="text-2xl sm:text-[26px] font-semibold tracking-tight text-[#edf1e6]">
+              <h3 className="text-xl sm:text-2xl lg:text-[26px] font-semibold tracking-tight text-[#edf1e6] leading-none">
                 Custom Plan
               </h3>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-[var(--ovs-soft)]/45 bg-[var(--ovs-soft)]/12 text-[var(--ovs-soft)] text-[11px] font-semibold">
@@ -369,31 +360,31 @@ export function CustomPricingSection({
                 Tailored
               </span>
             </div>
-            <p className="text-[13.5px] sm:text-sm text-[#a5b09d] leading-relaxed max-w-sm">
+            <p className="text-[13px] sm:text-[13.5px] text-[#a5b09d] leading-relaxed max-w-sm">
               High-volume links, dedicated API quota, or a custom monthly budget proposed directly in INR.
             </p>
-            <div className="pt-1 flex items-baseline gap-2 flex-wrap">
-              <span className="text-3xl sm:text-4xl font-semibold tracking-tight text-[var(--ovs-soft)]">
+            <div className="pt-0.5 flex items-baseline gap-2 flex-wrap">
+              <span className="text-3xl sm:text-[34px] font-semibold tracking-tight text-[var(--ovs-soft)] leading-none">
                 Flexible
               </span>
-              <span className="text-xs sm:text-sm text-[#a5b09d]">
+              <span className="text-xs sm:text-[13px] text-[#a5b09d]">
                 / ₹ proposed
                 {currency === "USD" ? ` (≈ ${formatApproxUsd(numericPrice, usdRate)}/mo)` : ""}
               </span>
             </div>
           </div>
 
-          {/* Middle: Quota pill & included features */}
-          <div className="lg:col-span-5 space-y-3.5">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-[var(--ovs-soft)]/30 bg-white/6 text-[12.5px] sm:text-[13px] font-medium text-[#edf1e6]">
+          {/* Middle: Quota pill & symmetric 2×2 features */}
+          <div className="min-w-0 space-y-3 border-t border-white/10 pt-5 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-6 xl:pl-8">
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[var(--ovs-soft)]/30 bg-white/6 text-[12px] sm:text-[12.5px] font-medium text-[#edf1e6]">
               <Zap className="w-3.5 h-3.5 text-[var(--ovs-soft)] fill-[var(--ovs-soft)]" aria-hidden="true" />
               <span>2M+ dedicated API calls</span>
             </div>
-            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2 text-[13px] text-[#dce3d2]">
+            <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 xl:gap-x-5 gap-y-2 text-[12.5px] leading-snug text-[#dce3d2]">
               {CUSTOM_CARD_FEATURES.map((feat) => (
-                <li key={feat} className="flex items-start gap-2">
+                <li key={feat} className="flex items-start gap-2 min-w-0">
                   <Check
-                    className="w-4 h-4 text-[var(--ovs-soft)] shrink-0 mt-0.5"
+                    className="w-3.5 h-3.5 text-[var(--ovs-soft)] shrink-0 mt-0.5"
                     aria-hidden="true"
                   />
                   <span>{feat}</span>
@@ -402,12 +393,12 @@ export function CustomPricingSection({
             </ul>
           </div>
 
-          {/* Right: Action */}
-          <div className="lg:col-span-3 flex flex-col items-stretch lg:items-end gap-2">
+          {/* Right: Centered action & caption */}
+          <div className="flex flex-col items-stretch sm:items-center justify-center border-t border-white/10 pt-5 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-6 xl:pl-8 gap-2">
             <button
               type="button"
               onClick={scrollToForm}
-              className="group h-12 px-6 rounded-full bg-[var(--ovs-soft)] text-[#10150d] text-sm font-semibold inline-flex items-center justify-center gap-2 hover:brightness-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
+              className="group w-full sm:w-auto min-h-[44px] h-11 px-6 rounded-full bg-[var(--ovs-soft)] text-[#10150d] text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 hover:brightness-95 transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white whitespace-nowrap"
             >
               <span>Propose Custom Plan</span>
               <ArrowDownRight
@@ -415,7 +406,7 @@ export function CustomPricingSection({
                 aria-hidden="true"
               />
             </button>
-            <p className="text-[11.5px] text-[#a5b09d] text-center lg:text-right">
+            <p className="text-[11.5px] text-[#a5b09d] text-center whitespace-nowrap">
               Reviewed in under 2 hours
             </p>
           </div>
@@ -426,40 +417,42 @@ export function CustomPricingSection({
       <section
         id="custom-pricing"
         ref={formSectionRef}
-        className="scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start"
+        className="scroll-mt-28 sm:scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-7 sm:gap-8 lg:gap-8 xl:gap-10 items-stretch"
       >
-        {/* Left Info Column + Recent Proposals List */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="space-y-3">
-            <div className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--ovs-accent)]">
-              <span className="inline-block w-2 h-2 rounded-full bg-[var(--ovs-accent)]" aria-hidden="true" />
-              <span>Custom enterprise packages</span>
+        {/* Left Info Column + Recent Proposals List (aligned top & bottom with form card) */}
+        <div className="lg:col-span-5 flex flex-col justify-between gap-6">
+          <div className="space-y-5">
+            <div className="space-y-2.5">
+              <div className="inline-flex items-center gap-2 text-[12px] font-medium text-[var(--ovs-accent)]">
+                <span className="inline-block w-2 h-2 rounded-full bg-[var(--ovs-accent)]" aria-hidden="true" />
+                <span>Custom enterprise packages</span>
+              </div>
+              <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] leading-[1.12] text-[var(--ovs-ink)]">
+                Want custom scale or tailored pricing?
+              </h2>
+              <p className="text-[14px] leading-relaxed text-[var(--ovs-ink2)]">
+                Need higher link limits, massive API throughput, or a tailored monthly budget in Rupees (₹)? Propose your numbers below and we&apos;ll curate a plan rendered directly onto your account for 1-click Razorpay checkout.
+              </p>
             </div>
-            <h2 className="text-2xl sm:text-3xl font-semibold tracking-[-0.03em] leading-[1.12] text-[var(--ovs-ink)]">
-              Want custom scale or tailored pricing?
-            </h2>
-            <p className="text-[14px] sm:text-[15px] leading-relaxed text-[var(--ovs-ink2)]">
-              Need higher link limits, massive API throughput, or a tailored monthly budget in Rupees (₹)? Propose your numbers below and we&apos;ll curate a plan rendered directly onto your account for 1-click Razorpay checkout.
-            </p>
+
+            <ul className="space-y-2 text-[13.5px] text-[var(--ovs-ink)] py-3.5 border-y border-[var(--ovs-line)]">
+              {[
+                "Lifetime banked permanent links",
+                "Dedicated high-concurrency API quota",
+                "Rendered directly on your account",
+                "Transparent one-time monthly INR (₹) billing",
+              ].map((item) => (
+                <li key={item} className="flex items-center gap-2.5">
+                  <ShieldCheck className="w-4 h-4 text-[var(--ovs-accent)] shrink-0" aria-hidden="true" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
-          <ul className="space-y-2.5 text-[13.5px] text-[var(--ovs-ink)] py-4 border-y border-[var(--ovs-line)]">
-            {[
-              "Lifetime banked permanent links",
-              "Dedicated high-concurrency API quota",
-              "Rendered directly on your account",
-              "Transparent one-time monthly INR (₹) billing",
-            ].map((item) => (
-              <li key={item} className="flex items-center gap-2.5">
-                <ShieldCheck className="w-4 h-4 text-[var(--ovs-accent)] shrink-0" aria-hidden="true" />
-                <span>{item}</span>
-              </li>
-            ))}
-          </ul>
-
-          {/* Signed-in user's recent proposals from GET /api/custom-pricing-request */}
+          {/* Signed-in user's recent proposals anchored cleanly to bottom edge */}
           {user ? (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-[13px] font-semibold text-[var(--ovs-ink)]">
                   Your recent proposals
@@ -478,7 +471,7 @@ export function CustomPricingSection({
                   No proposals submitted yet for <span className="font-medium text-[var(--ovs-ink)]">{user.email}</span>.
                 </p>
               ) : (
-                <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
+                <div className="space-y-2 max-h-[168px] overflow-y-auto pr-1">
                   {recentProposals.slice(0, 5).map((req) => {
                     const status = String(req.status || "pending").toLowerCase();
                     const statusClasses =
@@ -496,7 +489,7 @@ export function CustomPricingSection({
                     return (
                       <div
                         key={req.id}
-                        className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)]/85 px-4 py-3 flex items-center justify-between gap-3"
+                        className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)]/85 px-4 py-2.5 flex items-center justify-between gap-3"
                       >
                         <div className="min-w-0 space-y-0.5">
                           <div className="flex items-center gap-2 flex-wrap">
@@ -523,10 +516,14 @@ export function CustomPricingSection({
                 </div>
               )}
             </div>
-          ) : null}
+          ) : (
+            <div className="rounded-2xl border border-dashed border-[var(--ovs-line)] px-4 py-3 text-[12.5px] text-[var(--ovs-ink2)]">
+              Fast-track review in under <span className="font-semibold text-[var(--ovs-ink)]">2 hours</span> · Approved plans appear directly on your account.
+            </div>
+          )}
         </div>
 
-        {/* Right Form Card */}
+        {/* Right Form Card (compact natural height, balanced to left column) */}
         <motion.div
           onMouseMove={(e) => {
             if (prefersReducedMotion) return;
@@ -538,7 +535,7 @@ export function CustomPricingSection({
             formMouseX.set(-360);
             formMouseY.set(-360);
           }}
-          className="relative lg:col-span-7 rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)]/92 backdrop-blur-xl shadow-[0_20px_54px_-28px_rgba(10,20,8,0.24)] dark:shadow-[0_24px_64px_-28px_rgba(0,0,0,0.62)] overflow-hidden"
+          className="relative lg:col-span-7 flex flex-col justify-center rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)]/92 backdrop-blur-xl shadow-[0_20px_54px_-28px_rgba(10,20,8,0.24)] dark:shadow-[0_24px_64px_-28px_rgba(0,0,0,0.62)] overflow-hidden"
         >
           <BorderBeam durationSec={14} />
           <motion.div
@@ -547,7 +544,7 @@ export function CustomPricingSection({
             style={{ background: formSpotlight }}
           />
 
-          <div className="relative z-10 p-5 sm:p-7">
+          <div className="relative z-10 p-5 sm:p-6">
             <AnimatePresence mode="wait">
               {submitted && lastSubmitted ? (
                 <motion.div
@@ -639,14 +636,14 @@ export function CustomPricingSection({
                     </div>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row items-center justify-center gap-2.5">
-                    <button
-                      type="button"
-                      onClick={resetSubmission}
-                      className="w-full sm:w-auto h-11 px-6 rounded-full border border-[var(--ovs-line)] text-[13.5px] font-medium text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors cursor-pointer"
-                    >
-                      Submit another proposal
-                    </button>
+                  <div className="flex flex-col items-center gap-1.5 pt-1">
+                    <span className="inline-flex items-center gap-1.5 h-9 px-4 rounded-full border border-[var(--ovs-accent)]/30 bg-[var(--ovs-accent)]/10 text-[12px] font-semibold text-[var(--ovs-accent)]">
+                      <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>Submitted for this session · 1 proposal limit</span>
+                    </span>
+                    <p className="text-[11.5px] text-[var(--ovs-ink2)]">
+                      To prevent duplicates, additional proposals are locked until your next session.
+                    </p>
                   </div>
                 </motion.div>
               ) : (
@@ -657,19 +654,19 @@ export function CustomPricingSection({
                   animate={{ opacity: 1, y: 0 }}
                   exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
                   transition={{ duration: 0.22 }}
-                  className="space-y-4 sm:space-y-5"
+                  className="space-y-3.5"
                 >
-                  {/* Quick Enterprise Presets */}
-                  <div className="space-y-2.5">
+                  {/* Quick Enterprise Presets (compact) */}
+                  <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="inline-flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ovs-ink)]">
+                      <span className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[var(--ovs-ink)]">
                         <Zap className="w-3.5 h-3.5 text-[var(--ovs-accent)]" aria-hidden="true" />
                         Quick enterprise presets
                       </span>
-                      <span className="text-[11.5px] text-[var(--ovs-ink2)]">Tap to auto-fill</span>
+                      <span className="text-[11px] text-[var(--ovs-ink2)]">Tap to auto-fill</span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                       {ENTERPRISE_PRESETS.map((preset) => {
                         const active = activePreset === preset.id;
                         return (
@@ -677,7 +674,7 @@ export function CustomPricingSection({
                             key={preset.id}
                             type="button"
                             onClick={() => applyPreset(preset)}
-                            className={`relative text-left rounded-2xl p-3.5 border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] ${
+                            className={`relative text-left rounded-xl px-3 py-2.5 border transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] ${
                               active
                                 ? "border-[var(--ovs-accent)] bg-[var(--ovs-accent)]/8"
                                 : "border-[var(--ovs-line)] bg-[var(--ovs-paper)]/60 hover:bg-[var(--ovs-paper)]"
@@ -691,32 +688,36 @@ export function CustomPricingSection({
                                     ? { duration: 0 }
                                     : { type: "spring", stiffness: 400, damping: 32 }
                                 }
-                                className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-[var(--ovs-accent)]"
+                                className="pointer-events-none absolute inset-0 rounded-xl ring-1 ring-[var(--ovs-accent)]"
                               />
                             ) : null}
-                            <span
-                              className={`inline-block text-[10.5px] font-semibold px-2 py-0.5 rounded-full mb-1.5 ${
-                                active
-                                  ? "bg-[var(--ovs-ink)] text-[var(--ovs-paper)]"
-                                  : "bg-[var(--ovs-ink)]/8 text-[var(--ovs-ink2)]"
-                              }`}
-                            >
-                              {preset.badge}
-                            </span>
-                            <p className="text-[13.5px] font-semibold text-[var(--ovs-ink)]">
-                              {preset.name}
-                            </p>
-                            <p className="text-[11.5px] text-[var(--ovs-ink2)]">
-                              {preset.summary}
-                            </p>
-                            <p className="text-[13px] font-semibold tabular-nums text-[var(--ovs-accent)] mt-1">
-                              ₹{preset.price.toLocaleString("en-IN")}/mo
-                              {currency === "USD" ? (
-                                <span className="text-[11px] font-normal text-[var(--ovs-ink2)] ml-1">
-                                  ≈ {formatApproxUsd(preset.price, usdRate)}
-                                </span>
-                              ) : null}
-                            </p>
+                            <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1">
+                              <p className="text-[13px] font-semibold text-[var(--ovs-ink)] truncate">
+                                {preset.name}
+                              </p>
+                              <span
+                                className={`inline-block text-[9.5px] font-semibold px-1.5 py-0.5 rounded-full shrink-0 ${
+                                  active
+                                    ? "bg-[var(--ovs-ink)] text-[var(--ovs-paper)]"
+                                    : "bg-[var(--ovs-ink)]/8 text-[var(--ovs-ink2)]"
+                                }`}
+                              >
+                                {preset.badge}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-baseline justify-between gap-x-1.5 gap-y-0.5 mt-1">
+                              <span className="text-[11px] text-[var(--ovs-ink2)] truncate">
+                                {preset.summary}
+                              </span>
+                              <span className="text-[12px] font-semibold tabular-nums text-[var(--ovs-accent)] shrink-0">
+                                ₹{preset.price.toLocaleString("en-IN")}/mo
+                              </span>
+                            </div>
+                            {currency === "USD" ? (
+                              <p className="text-[10px] text-[var(--ovs-ink2)] text-right">
+                                ≈ {formatApproxUsd(preset.price, usdRate)}
+                              </p>
+                            ) : null}
                           </button>
                         );
                       })}
@@ -724,11 +725,11 @@ export function CustomPricingSection({
                   </div>
 
                   {/* Email & Company */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div className="space-y-1.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1">
                       <label
                         htmlFor="custom-pricing-email"
-                        className="block text-[12px] font-medium text-[var(--ovs-ink)]"
+                        className="block text-[11.5px] font-medium text-[var(--ovs-ink)]"
                       >
                         Email address
                       </label>
@@ -739,13 +740,13 @@ export function CustomPricingSection({
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="you@company.com"
-                        className="w-full h-10 px-3.5 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13.5px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="space-y-1">
                       <label
                         htmlFor="custom-pricing-company"
-                        className="block text-[12px] font-medium text-[var(--ovs-ink)]"
+                        className="block text-[11.5px] font-medium text-[var(--ovs-ink)]"
                       >
                         Company / project <span className="text-[var(--ovs-ink2)] font-normal">(optional)</span>
                       </label>
@@ -755,17 +756,17 @@ export function CustomPricingSection({
                         value={company}
                         onChange={(e) => setCompany(e.target.value)}
                         placeholder="Acme Corp"
-                        className="w-full h-10 px-3.5 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13.5px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
                       />
                     </div>
                   </div>
 
-                  {/* Permanent Links & Monthly API Calls */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                    <div className="space-y-1.5">
+                  {/* Permanent Links, Monthly API Calls & Proposed Budget (single 3-col row on sm+) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div className="min-w-0 space-y-1">
                       <label
                         htmlFor="custom-pricing-links"
-                        className="block text-[12px] font-medium text-[var(--ovs-ink)]"
+                        className="block text-[11.5px] font-medium text-[var(--ovs-ink)]"
                       >
                         Permanent links
                       </label>
@@ -779,13 +780,13 @@ export function CustomPricingSection({
                           setLinks(e.target.value);
                           setActivePreset(null);
                         }}
-                        className="w-full h-10 px-3.5 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13.5px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
                       />
                     </div>
-                    <div className="space-y-1.5">
+                    <div className="min-w-0 space-y-1">
                       <label
                         htmlFor="custom-pricing-api"
-                        className="block text-[12px] font-medium text-[var(--ovs-ink)]"
+                        className="block text-[11.5px] font-medium text-[var(--ovs-ink)]"
                       >
                         Monthly API calls
                       </label>
@@ -798,74 +799,62 @@ export function CustomPricingSection({
                           setApiCalls(e.target.value);
                           setActivePreset(null);
                         }}
-                        className="w-full h-10 px-3.5 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13.5px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                        className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
                       />
                     </div>
-                  </div>
-
-                  {/* Proposed Budget (INR/mo) */}
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0 space-y-1">
                       <label
                         htmlFor="custom-pricing-budget"
-                        className="block text-[12px] font-medium text-[var(--ovs-ink)]"
+                        className="flex items-center justify-between gap-1 text-[11.5px] font-medium text-[var(--ovs-ink)]"
                       >
-                        Proposed budget
-                      </label>
-                      <span className="text-[11.5px] font-medium text-[var(--ovs-accent)]">
-                        INR (₹/mo)
-                        {currency === "USD" && numericPrice > 0
-                          ? ` · ≈ ${formatApproxUsd(numericPrice, usdRate)}/mo`
-                          : ""}
-                      </span>
-                    </div>
-                    <div className="relative flex items-center">
-                      <span className="absolute left-3.5 text-[14px] font-semibold text-[var(--ovs-ink2)] pointer-events-none">
-                        ₹
-                      </span>
-                      <input
-                        id="custom-pricing-budget"
-                        type="number"
-                        min={1}
-                        required
-                        value={proposedPrice}
-                        onChange={(e) => {
-                          setProposedPrice(e.target.value);
-                          setActivePreset(null);
-                        }}
-                        className="w-full h-10 pl-8 pr-3.5 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[14px] font-semibold tabular-nums text-[var(--ovs-accent)] outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Live Rate & Savings Strip */}
-                  <div className="rounded-2xl border border-[var(--ovs-accent)]/25 bg-[var(--ovs-accent)]/8 px-4 py-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 text-[12px]">
-                    <div className="space-y-0.5">
-                      <p className="font-semibold text-[var(--ovs-ink)] flex items-center gap-1.5">
-                        <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--ovs-accent)]" aria-hidden="true" />
-                        <span>
-                          Rate: {costPer1k ? `~₹${costPer1k}/1K links` : "Enter links & budget"}
+                        <span>Budget</span>
+                        <span className="text-[10.5px] font-medium text-[var(--ovs-accent)]">
+                          INR/mo
+                          {currency === "USD" && numericPrice > 0
+                            ? ` · ≈ ${formatApproxUsd(numericPrice, usdRate)}`
+                            : ""}
                         </span>
-                      </p>
-                      <p className="text-[11.5px] text-[var(--ovs-ink2)]">
-                        Fast-track review (under 2h)
-                      </p>
-                    </div>
-                    <div className="text-right space-y-0.5">
-                      <p className="font-semibold text-[var(--ovs-accent)]">
-                        Save ~{savingsPercent}%
-                      </p>
-                      <p className="text-[11.5px] text-[var(--ovs-ink2)]">
-                        High-concurrency SLA
-                      </p>
+                      </label>
+                      <div className="relative flex items-center">
+                        <span className="absolute left-3 text-[13px] font-semibold text-[var(--ovs-ink2)] pointer-events-none">
+                          ₹
+                        </span>
+                        <input
+                          id="custom-pricing-budget"
+                          type="number"
+                          min={1}
+                          required
+                          value={proposedPrice}
+                          onChange={(e) => {
+                            setProposedPrice(e.target.value);
+                            setActivePreset(null);
+                          }}
+                          className="w-full h-10 sm:h-9 pl-7 pr-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] font-semibold tabular-nums text-[var(--ovs-accent)] outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                        />
+                      </div>
                     </div>
                   </div>
 
-                  {/* Notes */}
-                  <div className="space-y-1.5">
+                  {/* Compact Live Rate & Savings Strip */}
+                  <div className="rounded-xl border border-[var(--ovs-accent)]/25 bg-[var(--ovs-accent)]/8 px-3.5 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-[11.5px]">
+                    <p className="font-semibold text-[var(--ovs-ink)] flex items-center gap-1.5">
+                      <span className="inline-block w-1.5 h-1.5 rounded-full bg-[var(--ovs-accent)]" aria-hidden="true" />
+                      <span>
+                        Rate: {costPer1k ? `~₹${costPer1k}/1K links` : "Enter links & budget"}
+                      </span>
+                      <span className="font-normal text-[var(--ovs-ink2)]">· Review under 2h</span>
+                    </p>
+                    <p className="font-semibold text-[var(--ovs-accent)]">
+                      Save ~{savingsPercent}%
+                      <span className="font-normal text-[var(--ovs-ink2)]"> · High-concurrency SLA</span>
+                    </p>
+                  </div>
+
+                  {/* Compact Notes */}
+                  <div className="space-y-1">
                     <label
                       htmlFor="custom-pricing-notes"
-                      className="block text-[12px] font-medium text-[var(--ovs-ink)]"
+                      className="block text-[11.5px] font-medium text-[var(--ovs-ink)]"
                     >
                       Notes / requirements <span className="text-[var(--ovs-ink2)] font-normal">(optional)</span>
                     </label>
@@ -875,7 +864,7 @@ export function CustomPricingSection({
                       value={notes}
                       onChange={(e) => setNotes(e.target.value)}
                       placeholder="Traffic details, SLA, or integration notes..."
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13.5px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors resize-none"
+                      className="w-full h-[54px] px-3 py-2 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors resize-none"
                     />
                   </div>
 
@@ -883,7 +872,7 @@ export function CustomPricingSection({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="group w-full h-12 px-6 rounded-full bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ovs-card)]"
+                    className="group w-full min-h-[44px] h-11 px-4 sm:px-6 rounded-full bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[13px] sm:text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ovs-card)]"
                   >
                     {submitting ? (
                       <>

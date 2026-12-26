@@ -32,13 +32,14 @@ export async function POST(request: NextRequest) {
         const forwarded = request.headers.get("x-forwarded-for");
         const ip = forwarded ? forwarded.split(",")[0].trim() : (request.headers.get("x-real-ip") || "unknown");
 
-        // 1. IP-based Rate Limiting (max 5 proposals per 15 minutes)
-        if (isRateLimited(`ip:${ip}`, 5, 15 * 60 * 1000)) {
+        // 1. IP-based Rate Limiting (max 2 proposals per 15 minutes per IP)
+        if (isRateLimited(`ip:${ip}`, 2, 15 * 60 * 1000)) {
             logger.warn("custom_pricing_rate_limited", `Rate limited proposal from IP: ${ip}`);
             return NextResponse.json(
                 { 
                     code: "RATE_LIMITED", 
-                    message: "Too many proposal submissions. Please wait 15 minutes before submitting another request." 
+                    message: "Too many proposal submissions from your network. Please wait 15 minutes before submitting another request.",
+                    retryAfterSeconds: 900,
                 },
                 { status: 429, headers: { "Retry-After": "900" } }
             );
@@ -70,15 +71,16 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // 3. Email-based Rate Limiting (max 3 proposals per 30 minutes)
-        if (isRateLimited(`email:${rawEmail}`, 3, 30 * 60 * 1000)) {
+        // 3. Email-based Rate Limiting (max 1 proposal per 15 minutes per email)
+        if (isRateLimited(`email:${rawEmail}`, 1, 15 * 60 * 1000)) {
             logger.warn("custom_pricing_email_rate_limited", `Rate limited proposal from email: ${rawEmail}`);
             return NextResponse.json(
                 { 
                     code: "RATE_LIMITED", 
-                    message: "You have submitted multiple proposals recently. Please wait for our team to review your request." 
+                    message: "You have already submitted a proposal recently. Please wait for our team to review your request.",
+                    retryAfterSeconds: 900,
                 },
-                { status: 429, headers: { "Retry-After": "1800" } }
+                { status: 429, headers: { "Retry-After": "900" } }
             );
         }
 
@@ -117,7 +119,7 @@ export async function POST(request: NextRequest) {
 
         const now = Date.now();
 
-        // 5. Anti-Spam Duplicate Check in Firestore (prevent rapid identical pending requests)
+        // 5. Anti-Spam Duplicate & IP Cooldown Check in Firestore
         try {
             const recentSnap = await adminDb
                 .collection("custom_pricing_requests")
@@ -136,9 +138,34 @@ export async function POST(request: NextRequest) {
                     {
                         code: "PROPOSAL_PENDING",
                         message: "You already have an active proposal submitted within the last 15 minutes. Our team is actively reviewing it and will notify you via email.",
+                        retryAfterSeconds: 900,
                     },
                     { status: 429, headers: { "Retry-After": "900" } }
                 );
+            }
+
+            if (ip && ip !== "unknown") {
+                const ipSnap = await adminDb
+                    .collection("custom_pricing_requests")
+                    .where("clientIp", "==", ip)
+                    .limit(5)
+                    .get();
+
+                const recentIpCount = ipSnap.docs.filter((doc) => {
+                    const data = doc.data();
+                    return data.createdAt && now - data.createdAt < 15 * 60 * 1000;
+                }).length;
+
+                if (recentIpCount >= 2) {
+                    return NextResponse.json(
+                        {
+                            code: "RATE_LIMITED",
+                            message: "Too many proposals from this network recently. Please wait 15 minutes before trying again.",
+                            retryAfterSeconds: 900,
+                        },
+                        { status: 429, headers: { "Retry-After": "900" } }
+                    );
+                }
             }
         } catch {
             // Non-fatal, continue with insertion if query fails

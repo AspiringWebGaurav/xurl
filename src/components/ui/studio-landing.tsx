@@ -3645,6 +3645,8 @@ const OVS_CSS = `
 .ovs-plan[data-featured] .ovs-btn-line{border-color:rgba(237,241,230,.3)}
 
 /* faq */
+.ovs-sec.ovs-pricing{padding-bottom:clamp(40px,4.5vw,64px)}
+.ovs-sec.ovs-faq{padding-top:clamp(40px,4.5vw,64px)}
 .ovs-faq-grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:clamp(40px,7vw,110px);align-items:start}
 .ovs-faq-card{margin-top:40px;padding:26px;border-radius:22px;background:var(--ovs-card);border:1px solid var(--ovs-line);display:flex;flex-direction:column;gap:18px;align-items:flex-start}
 .ovs-faq-card p{color:var(--ovs-ink2);font-size:15px}
