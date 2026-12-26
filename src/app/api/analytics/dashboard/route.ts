@@ -52,11 +52,19 @@ export async function GET(request: NextRequest) {
         }
 
         // Free/guest users still get a response (frontend handles gating)
-        // but we skip the expensive analytics queries
+        // Perform a cheap 1-doc existence check so 0-link users see the
+        // "Create your first link" empty state instead of an upgrade wall.
         if (plan === "free" || plan === "guest") {
+            const anyLinkSnap = await adminDb
+                .collection("links")
+                .where("userId", "==", uid)
+                .limit(1)
+                .get();
+            const hasLinks = !anyLinkSnap.empty;
             return NextResponse.json({
                 plan,
-                summary: { totalClicks: 0, activeLinks: 0, topLinks: [] },
+                hasLinks,
+                summary: { totalClicks: 0, activeLinks: hasLinks ? 1 : 0, topLinks: [] },
                 timeline: [],
                 referrers: {},
                 countries: {},
@@ -70,6 +78,25 @@ export async function GET(request: NextRequest) {
 
         // ── Dashboard summary (uses existing service function) ──
         const summary = await getDashboardSummary(uid);
+        const hasLinks = summary.topLinks.length > 0 || summary.activeLinks > 0;
+
+        if (!hasLinks) {
+            return NextResponse.json({
+                plan,
+                hasLinks: false,
+                summary,
+                timeline: [],
+                referrers: {},
+                countries: {},
+                devices: {},
+                browsers: {},
+                os: {},
+                bots: 0,
+                humans: 0,
+                sources: {},
+                utms: { sources: {}, campaigns: {} },
+            });
+        }
 
         // ── Per-link analytics for top links (parallel fetch) ──
         const slugsToFetch = summary.topLinks.slice(0, 10).map((l) => l.slug);
@@ -126,6 +153,7 @@ export async function GET(request: NextRequest) {
 
         return NextResponse.json({
             plan,
+            hasLinks: true,
             summary,
             timeline,
             referrers,

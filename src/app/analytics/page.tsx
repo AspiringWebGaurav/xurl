@@ -11,6 +11,7 @@ import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
 
 interface AnalyticsResponse {
   plan?: string;
+  hasLinks?: boolean;
   summary?: {
     totalClicks?: number;
     activeLinks?: number;
@@ -72,35 +73,81 @@ export default function AnalyticsPage() {
   const { user, loading: authLoading, getIdToken } = useAuth();
   const [data, setData] = React.useState<AnalyticsResponse | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState(false);
+  const [retrying, setRetrying] = React.useState(false);
+
+  const loadAnalytics = React.useCallback(
+    async (opts?: { isRetry?: boolean; isActive?: () => boolean }) => {
+      const checkActive = opts?.isActive ?? (() => true);
+      if (opts?.isRetry) {
+        setRetrying(true);
+        setError(false);
+      }
+
+      if (!user) {
+        await Promise.resolve();
+        if (checkActive()) {
+          setData(null);
+          setError(false);
+          setLoading(false);
+          setRetrying(false);
+        }
+        return;
+      }
+
+      try {
+        let token = await getIdToken();
+        if (!token) {
+          if (checkActive()) setError(true);
+          return;
+        }
+        let res = await fetchWithTimeout("/api/analytics/dashboard", {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        // Retry once with a force-refreshed ID token on 401
+        if (res.status === 401) {
+          const freshToken = await user.getIdToken(true);
+          if (freshToken && freshToken !== token) {
+            token = freshToken;
+            res = await fetchWithTimeout("/api/analytics/dashboard", {
+              headers: { Authorization: `Bearer ${token}` },
+            });
+          }
+        }
+        if (!checkActive()) return;
+        if (res.ok) {
+          setData(await res.json());
+          setError(false);
+        } else {
+          setData(null);
+          setError(true);
+        }
+      } catch {
+        if (checkActive()) {
+          setData(null);
+          setError(true);
+        }
+      } finally {
+        if (checkActive()) {
+          setLoading(false);
+          setRetrying(false);
+        }
+      }
+    },
+    [user, getIdToken]
+  );
 
   React.useEffect(() => {
     if (authLoading) return;
     let active = true;
-    (async () => {
-      if (!user) {
-        if (active) setLoading(false);
-        return;
-      }
-      try {
-        const token = await getIdToken();
-        if (!token) return;
-        const res = await fetchWithTimeout("/api/analytics/dashboard", {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (!active) return;
-        if (res.ok) {
-          setData(await res.json());
-        } else {
-          toast.error("Failed to load analytics");
-        }
-      } finally {
-        if (active) setLoading(false);
-      }
-    })();
+    const timer = window.setTimeout(() => {
+      void loadAnalytics({ isActive: () => active });
+    }, 0);
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
-  }, [authLoading, user, getIdToken]);
+  }, [authLoading, loadAnalytics]);
 
   const timeline = data?.timeline || [];
   const maxClicks = Math.max(1, ...timeline.map((t) => t.clicks || 0));
@@ -146,21 +193,31 @@ export default function AnalyticsPage() {
   };
 
   const isSignedOut = !authLoading && !user;
-  const isUpgradeRequired = !loading && (data?.plan === "free" || data?.plan === "guest");
-  const isGated = isSignedOut || isUpgradeRequired;
+  const isFreeOrGuest = data?.plan === "free" || data?.plan === "guest";
+  const hasLinks =
+    data?.hasLinks ??
+    ((data?.summary?.activeLinks ?? 0) > 0 || (data?.summary?.topLinks?.length ?? 0) > 0);
+  const hasClicks = (data?.summary?.totalClicks ?? 0) > 0 || timeline.some((t) => t.clicks > 0);
+
+  const isNoLinks = !loading && !error && Boolean(data) && !hasLinks;
+  const isUpgradeRequired = !loading && !error && isFreeOrGuest && hasLinks;
+  const isNoClicks = !loading && !error && Boolean(data) && !isFreeOrGuest && hasLinks && !hasClicks;
+  const isErrorState = !loading && error;
+  const isSingleView =
+    isSignedOut || loading || isNoLinks || isUpgradeRequired || isNoClicks || isErrorState;
 
   return (
     <AppShell
-      fitViewport={isGated}
+      fitViewport={isSingleView}
       maxWidth="max-w-6xl"
-      title={isGated ? undefined : "Analytics"}
+      title={isSingleView ? undefined : "Analytics"}
       subtitle={
-        isGated
+        isSingleView
           ? undefined
           : "Hobby-quota-optimized daily click rollups, device breakdowns, referrers, and bot filtering."
       }
       action={
-        isGated ? undefined : (
+        isSingleView ? undefined : (
           <button
             type="button"
             onClick={exportCsv}
@@ -176,8 +233,19 @@ export default function AnalyticsPage() {
         <AnalyticsGate mode="signed-out" />
       ) : loading ? (
         <BrandLoaderCard label="Loading analytics…" />
+      ) : isErrorState ? (
+        <AnalyticsGate
+          mode="error"
+          planName={data?.plan}
+          onRetry={() => void loadAnalytics({ isRetry: true })}
+          retrying={retrying}
+        />
+      ) : isNoLinks ? (
+        <AnalyticsGate mode="no-links" planName={data?.plan} />
       ) : isUpgradeRequired ? (
         <AnalyticsGate mode="upgrade" planName={data?.plan} />
+      ) : isNoClicks ? (
+        <AnalyticsGate mode="no-clicks" planName={data?.plan} />
       ) : (
         <div className="space-y-6">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">

@@ -14,9 +14,11 @@ import {
   BarChart3,
   Globe,
   LayoutDashboard,
+  Link2,
   Lock,
   LogIn,
   MonitorSmartphone,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
 } from "lucide-react";
@@ -24,8 +26,10 @@ import { BrandMark } from "@/components/ui/BrandMark";
 import { BorderBeam } from "@/components/ui/border-beam";
 
 export interface AnalyticsGateProps {
-  mode: "upgrade" | "signed-out";
+  mode: "upgrade" | "signed-out" | "no-links" | "no-clicks" | "error";
   planName?: string;
+  onRetry?: () => void;
+  retrying?: boolean;
 }
 
 type PreviewTab = "timeline" | "referrers" | "devices";
@@ -83,7 +87,15 @@ const INCLUDED_SIGNALS = [
   "Device & bot filtering",
 ];
 
-function AnalyticsPreviewCard() {
+function AnalyticsPreviewCard({
+  badgeLabel = "Locked",
+  showLock = true,
+  subLabel = "Starter & higher",
+}: {
+  badgeLabel?: string;
+  showLock?: boolean;
+  subLabel?: string;
+}) {
   const prefersReducedMotion = useReducedMotion();
   const [activeTab, setActiveTab] = React.useState<PreviewTab>("timeline");
   const [hoveredIdx, setHoveredIdx] = React.useState<number>(8);
@@ -141,12 +153,16 @@ function AnalyticsPreviewCard() {
               Sample preview
             </span>
             <span className="text-[12px] text-[var(--ovs-ink2)] hidden sm:inline">
-              Starter & higher
+              {subLabel}
             </span>
           </div>
           <span className="inline-flex items-center gap-1 sm:gap-1.5 rounded-full border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/70 px-2 sm:px-2.5 py-0.5 sm:py-1 text-[10.5px] sm:text-[11px] font-medium text-[var(--ovs-ink2)] shrink-0">
-            <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[var(--ovs-accent)]" aria-hidden="true" />
-            Locked
+            {showLock ? (
+              <Lock className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[var(--ovs-accent)]" aria-hidden="true" />
+            ) : (
+              <Sparkles className="w-2.5 h-2.5 sm:w-3 sm:h-3 text-[var(--ovs-accent)]" aria-hidden="true" />
+            )}
+            {badgeLabel}
           </span>
         </div>
 
@@ -349,10 +365,60 @@ function AnalyticsPreviewCard() {
   );
 }
 
-export function AnalyticsGate({ mode, planName = "free" }: AnalyticsGateProps) {
+export function AnalyticsGate({
+  mode,
+  planName = "free",
+  onRetry,
+  retrying = false,
+}: AnalyticsGateProps) {
   const prefersReducedMotion = useReducedMotion();
   const isSignedOut = mode === "signed-out";
+  const isNoLinks = mode === "no-links";
+  const isNoClicks = mode === "no-clicks";
+  const isError = mode === "error";
+  const isFreePlan = planName === "free" || planName === "guest";
   const formattedPlan = planName.charAt(0).toUpperCase() + planName.slice(1).toLowerCase();
+
+  const statusLine = isSignedOut
+    ? "Analytics locked · Sign in required"
+    : isNoLinks
+    ? "No links yet"
+    : isNoClicks
+    ? "Waiting for first click"
+    : isError
+    ? "Temporary issue"
+    : `${formattedPlan} plan · Upgrade to unlock`;
+
+  const headline = isSignedOut
+    ? "Sign in to view analytics"
+    : isNoLinks
+    ? "Create your first link"
+    : isNoClicks
+    ? "No clicks recorded yet"
+    : isError
+    ? "Couldn't load analytics"
+    : "Unlock full link analytics";
+
+  const description = isSignedOut
+    ? "Track daily clicks, traffic sources, devices, and bot filtering across every short link."
+    : isNoLinks
+    ? "Shorten your first URL to unlock daily click timelines, referrer attribution, device breakdowns, and bot filtering."
+    : isNoClicks
+    ? "Share one of your short links to start seeing click timelines, traffic sources, and device breakdowns here."
+    : isError
+    ? "We couldn't reach the analytics service right now. Your short links and redirects are unaffected."
+    : `Your ${formattedPlan} plan covers fast redirects. Upgrade to Starter or higher for timeline rollups, referrers, and device breakdowns.`;
+
+  const previewBadge = isNoLinks
+    ? "Ready when you are"
+    : isNoClicks
+    ? "Preview"
+    : isError
+    ? "Sample view"
+    : "Locked";
+
+  const previewSubLabel =
+    isNoLinks || isNoClicks || isError ? "Live once clicks arrive" : "Starter & higher";
 
   return (
     <div className="relative flex-1 w-full min-h-0 flex flex-col justify-center overflow-x-clip">
@@ -397,7 +463,7 @@ export function AnalyticsGate({ mode, planName = "free" }: AnalyticsGateProps) {
               aria-hidden="true"
             />
             <span className="text-[var(--ovs-ink2)]">
-              {isSignedOut ? "Analytics locked · Sign in required" : `${formattedPlan} plan · Upgrade to unlock`}
+              {statusLine}
             </span>
           </div>
 
@@ -413,12 +479,10 @@ export function AnalyticsGate({ mode, planName = "free" }: AnalyticsGateProps) {
                 color: "transparent",
               }}
             >
-              {isSignedOut ? "Sign in to view analytics" : "Unlock full link analytics"}
+              {headline}
             </h1>
             <p className="text-[12.5px] sm:text-[15px] lg:text-[16px] leading-snug sm:leading-relaxed text-[var(--ovs-ink2)] max-w-[44ch]">
-              {isSignedOut
-                ? "Track daily clicks, traffic sources, devices, and bot filtering across every short link."
-                : `Your ${formattedPlan} plan covers fast redirects. Upgrade to Starter or higher for timeline rollups, referrers, and device breakdowns.`}
+              {description}
             </p>
           </div>
 
@@ -452,6 +516,70 @@ export function AnalyticsGate({ mode, planName = "free" }: AnalyticsGateProps) {
                   <span>View Plans</span>
                 </Link>
               </>
+            ) : isNoLinks ? (
+              <>
+                <Link
+                  href="/app"
+                  className="h-10 sm:h-11 lg:h-12 px-3 sm:px-6 lg:px-7 rounded-full bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[12.5px] sm:text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ovs-paper)] whitespace-nowrap"
+                >
+                  <Link2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+                  <span className="sm:hidden">Create link</span>
+                  <span className="hidden sm:inline">Create your first link</span>
+                </Link>
+                {isFreePlan ? (
+                  <Link
+                    href="/#pricing"
+                    className="h-10 sm:h-11 lg:h-12 px-3 sm:px-6 lg:px-7 rounded-full border border-[var(--ovs-line)] text-[var(--ovs-ink)] text-[12.5px] sm:text-[14px] font-medium inline-flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-[var(--ovs-ink)]/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] whitespace-nowrap"
+                  >
+                    <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-75 shrink-0" aria-hidden="true" />
+                    <span>View Plans</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/dashboard"
+                    className="h-10 sm:h-11 lg:h-12 px-3 sm:px-6 lg:px-7 rounded-full border border-[var(--ovs-line)] text-[var(--ovs-ink)] text-[12.5px] sm:text-[14px] font-medium inline-flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-[var(--ovs-ink)]/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] whitespace-nowrap"
+                  >
+                    <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-75 shrink-0" aria-hidden="true" />
+                    <span>Dashboard</span>
+                  </Link>
+                )}
+              </>
+            ) : isNoClicks ? (
+              <>
+                <Link
+                  href="/dashboard"
+                  className="h-10 sm:h-11 lg:h-12 px-3 sm:px-6 lg:px-7 rounded-full bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[12.5px] sm:text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ovs-paper)] whitespace-nowrap"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" aria-hidden="true" />
+                  <span>Open Dashboard</span>
+                </Link>
+                <Link
+                  href="/app"
+                  className="h-10 sm:h-11 lg:h-12 px-3 sm:px-6 lg:px-7 rounded-full border border-[var(--ovs-line)] text-[var(--ovs-ink)] text-[12.5px] sm:text-[14px] font-medium inline-flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-[var(--ovs-ink)]/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] whitespace-nowrap"
+                >
+                  <Link2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-75 shrink-0" aria-hidden="true" />
+                  <span>Create a Link</span>
+                </Link>
+              </>
+            ) : isError ? (
+              <>
+                <button
+                  type="button"
+                  onClick={onRetry}
+                  disabled={retrying}
+                  className="h-10 sm:h-11 lg:h-12 px-3 sm:px-6 lg:px-7 rounded-full bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[12.5px] sm:text-[14px] font-semibold inline-flex items-center justify-center gap-1.5 sm:gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ovs-paper)] whitespace-nowrap"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${retrying ? "animate-spin" : ""}`} aria-hidden="true" />
+                  <span>{retrying ? "Retrying…" : "Try again"}</span>
+                </button>
+                <Link
+                  href="/dashboard"
+                  className="h-10 sm:h-11 lg:h-12 px-3 sm:px-6 lg:px-7 rounded-full border border-[var(--ovs-line)] text-[var(--ovs-ink)] text-[12.5px] sm:text-[14px] font-medium inline-flex items-center justify-center gap-1.5 sm:gap-2 hover:bg-[var(--ovs-ink)]/5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] whitespace-nowrap"
+                >
+                  <LayoutDashboard className="w-3.5 h-3.5 sm:w-4 sm:h-4 opacity-75 shrink-0" aria-hidden="true" />
+                  <span>Dashboard</span>
+                </Link>
+              </>
             ) : (
               <>
                 <Link
@@ -476,7 +604,11 @@ export function AnalyticsGate({ mode, planName = "free" }: AnalyticsGateProps) {
 
         {/* Right — Interactive Aceternity preview showcase */}
         <div className="w-full lg:w-auto lg:flex-1 flex justify-center lg:justify-end">
-          <AnalyticsPreviewCard />
+          <AnalyticsPreviewCard
+            badgeLabel={previewBadge}
+            showLock={isSignedOut || mode === "upgrade"}
+            subLabel={previewSubLabel}
+          />
         </div>
       </div>
     </div>
