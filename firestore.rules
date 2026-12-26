@@ -2,31 +2,34 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // Admin access uses Firebase Auth custom claim (`admin: true`).
+    // Set via Firebase Admin SDK: adminAuth.setCustomUserClaims(uid, { admin: true }).
+    // Note: Server-side API routes use firebase-admin SDK, which bypasses these rules.
     function isAdmin() {
-      return request.auth != null
-        && request.auth.token.email != null
-        && hashing.md5(request.auth.token.email.utf8()).toHexString() == "dbefee58aa49fc1abe242c151883d4fb";
+      return request.auth != null && request.auth.token.admin == true;
     }
 
     // ─── Links ────────────────────────────────────────────────────────
     // All writes go through the admin SDK (server-side API routes).
-    // Client reads are allowed for any authenticated user on their own links.
+    // Public `get` is allowed for redirect lookups by exact slug; `list` is
+    // restricted to admins or the authenticated owner (no unauthenticated anonymous listing).
     match /links/{slug} {
-      allow get: if true;  // Needed for redirect lookups
-      allow list: if isAdmin() 
-                  || (request.auth != null && request.auth.uid == resource.data.userId)
-                  || (resource.data.userId == 'anonymous');
+      allow get: if true;
+      allow list: if isAdmin()
+                  || (request.auth != null && request.auth.uid == resource.data.userId);
       allow write: if false; // All writes via admin SDK
     }
 
-    // ─── Guest Sessions & Bans ───────────────────────────────────────────────
+    // ─── Guest Sessions & Bans ────────────────────────────────────────
+    // Server-side API routes enforce guest sessions & bans via admin SDK.
+    // Direct client reads are restricted to admins only.
     match /guest_sessions/{sessionId} {
-      allow read: if true;
+      allow read: if isAdmin();
       allow write: if false; // All writes via admin SDK
     }
-    
+
     match /banned_guests/{id} {
-      allow read: if true;
+      allow read: if isAdmin();
       allow write: if false; // All writes via admin SDK
     }
 
@@ -58,7 +61,7 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
-    // ─── Admin Activity Streams (read-only) ─────────────────────────────
+    // ─── Admin Activity Streams (read-only) ───────────────────────────
     match /transactions/{docId} {
       allow read, list: if isAdmin();
       allow write: if false;
@@ -91,13 +94,20 @@ service cloud.firestore {
       allow read, list: if isAdmin();
       allow write: if false;
     }
+    match /deletion_requests/{docId} {
+      allow read, list: if isAdmin();
+      allow write: if false;
+    }
 
     // ─── Analytics ────────────────────────────────────────────────────
-    // Read access requires authentication. Write access is admin SDK only.
-    // Note: Server-side API routes use admin SDK which bypasses these rules.
-    // Client reads are scoped by the API layer (getLinkAnalytics checks ownership).
+    // Restricted to admins or the owner of the referenced link document.
     match /analytics/{docId} {
-      allow read: if request.auth != null;
+      allow read: if isAdmin()
+        || (
+          request.auth != null
+          && resource.data.slug != null
+          && get(/databases/$(database)/documents/links/$(resource.data.slug)).data.userId == request.auth.uid
+        );
       allow write: if false; // All writes via admin SDK
     }
 
@@ -110,6 +120,11 @@ service cloud.firestore {
     match /policies/{docId} {
       allow read: if true; // Public read for legal pages
       allow write: if isAdmin();
+    }
+
+    // ─── Idempotency Keys (server-side dedupe only) ───────────────────
+    match /idempotency_keys/{keyId} {
+      allow read, write: if false; // Admin SDK only
     }
 
     // ─── Default deny ─────────────────────────────────────────────────

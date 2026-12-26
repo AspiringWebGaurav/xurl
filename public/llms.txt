@@ -1,0 +1,41 @@
+# XURL
+
+> Modern, fast, and secure URL shortener with custom aliases, QR codes, real-time 30-day click analytics, one-time transparent pricing, and a developer REST API v1.
+
+For the complete single-file Markdown reference (full pricing table, all REST API v1 endpoints, request/response schemas, expiry formats, errors, and FAQs), read:
+- [Full AI Knowledge Base](https://xurl.eu.cc/llms-full.txt)
+
+## Public Indexable Core Pages
+- [Home & Hero Shortener](https://xurl.eu.cc/): Instant link shortening, platform overview, pricing, semantic guide, and FAQ.
+- [Shorten Workbench](https://xurl.eu.cc/app): Zero-scroll single-view workbench with custom aliases and slide-over recent links drawer.
+- [Custom URL Shortener](https://xurl.eu.cc/custom-url-shortener): Branded aliases, live slug availability checks, best practices, and permanent slugs.
+- [QR Code Generator](https://xurl.eu.cc/qr-code-generator): Client-side vector SVG and high-resolution PNG QR codes for every short URL.
+- [Link Analytics](https://xurl.eu.cc/link-analytics): Daily click rollups, devices, browsers, OS, countries, referrers, UTM tracking, and bot filtering.
+- [API Documentation](https://xurl.eu.cc/api-docs): OpenAI-style developer docs with Quickstart, API Reference, Guides, Errors, and dynamic AI Prompts tab.
+- [Sign In](https://xurl.eu.cc/login): Google Sign-In via Firebase Authentication (guest shortening also available without an account).
+- [Policies & Legal Center](https://xurl.eu.cc/policies): Full privacy, terms, acceptable use, guest, and refund policies.
+- [Privacy Policy](https://xurl.eu.cc/privacy): Data protection, hashed telemetry, and export/deletion rights.
+- [Terms of Service](https://xurl.eu.cc/terms): Binding terms governing XURL link shortening, APIs, and accounts.
+- Contact: `hello@gauravpatil.site`
+
+## Authenticated Workspace Routes (noindex)
+- [Dashboard](https://xurl.eu.cc/dashboard): Authenticated workspace to manage, search, sort, copy, generate QR codes, and export links to CSV.
+- [Analytics Workspace](https://xurl.eu.cc/analytics): Authenticated analytics view for owned links.
+
+## REST API v1 Quick Map
+- Base URL: `https://xurl.eu.cc`
+- Auth: `Authorization: Bearer <XURL_API_KEY>` (generate keys at `https://xurl.eu.cc/dashboard/api`)
+- `POST /api/v1/links` — Create a short link (required body field: `url`, NOT `originalUrl`)
+- `GET /api/v1/links` — List links with cursor pagination (`limit` 1–100, `cursor`)
+- `DELETE /api/v1/links/{id}` — Delete an owned link and invalidate its Redis cache
+- `GET /api/v1/links/{id}/analytics` — Fetch 30-day click rollup, top countries, and daily timeline
+- `GET /api/check-slug?slug=<name>` — Public check for custom alias availability (no API key needed)
+
+## Plans (One-Time Payment · Permanent Links by Default)
+- **Guest**: ₹0 · 1 link · No custom alias · No account required
+- **Free**: ₹0 · 5 links · 50 API requests · 7-day analytics
+- **Starter**: ₹29 · 25 links · 2,500 API requests · 30-day analytics
+- **Pro**: ₹79 · 100 links · 15,000 API requests · 90-day analytics · CSV export
+- **Business** (Most Popular): ₹149 · 500 links · 60,000 API requests · 180-day analytics · UTM · Bot detection · CSV export
+- **Enterprise**: ₹299 · 2,500 links · 300,000 API requests · 365-day analytics · UTM · Bot detection · CSV export
+- **Big Enterprise**: ₹699 · 10,000 links · 1,000,000 API requests · 365-day analytics · UTM · Bot detection · CSV export

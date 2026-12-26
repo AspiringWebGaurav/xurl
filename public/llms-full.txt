@@ -1,0 +1,201 @@
+# XURL — Complete AI & Developer Reference
+
+> XURL (`https://xurl.eu.cc`) is a modern, fast, and secure URL shortening platform built for speed, clarity, and developer automation. It offers permanent short links by default, custom aliases, client-side PNG/SVG QR codes, aggregated 30-day analytics, one-time transparent pricing (zero subscriptions or auto-renewal), and a production REST API v1.
+
+---
+
+## 1. Platform Overview & Key Facts
+
+- **Site URL**: `https://xurl.eu.cc`
+- **Version**: `v0.0.1`
+- **Default Link Lifetime**: Permanent (never expires) across all tiers unless an explicit expiry is set via API or admin config.
+- **Guest Mode**: Unauthenticated users can shorten 1 link directly from the hero widget or `/app`.
+- **Authentication**: Google Sign-In powered by Firebase Authentication.
+- **Caching & Speed**: Upstash Redis lookup cache with sliding-window rate limits and abuse protection.
+- **Contact / Support**: `hello@gauravpatil.site`
+- **Mobile Experience**: Fully responsive across `320px–2560px` with zero horizontal overflow, GSAP ScrollTrigger pricing track on mobile (`< 768px`), and a zero-scroll single-view workbench at `/app`.
+
+---
+
+## 2. Public Indexable Pages & Sitemap
+
+| Route | Purpose |
+| :--- | :--- |
+| `/` | Landing page, instant hero shortener, platform features, how it works, pricing (`#pricing`), semantic SEO guide, FAQ |
+| `/app` | Zero-scroll single-view Shorten Workbench with custom alias availability check and Recent Links drawer |
+| `/custom-url-shortener` | Branded aliases, live slug availability checks, best practices, and permanent slugs |
+| `/qr-code-generator` | Client-side vector SVG and high-resolution PNG QR codes for every short URL |
+| `/link-analytics` | Daily click rollups, devices, browsers, OS, countries, referrers, UTM tracking, and bot filtering |
+| `/api-docs` | OpenAI-style developer docs (`Overview`, `Quickstart`, `API Reference`, `Guides`, `Errors`, `AI Prompts`) |
+| `/login` | Google Sign-In or continue as guest |
+| `/policies` | Policies & Legal Center (Privacy, Terms, Guest, Acceptable Use, Code of Conduct, Refund, Emergency) |
+| `/privacy` | Privacy Policy (telemetry hashing, cookies, export/deletion rights) |
+| `/terms` | Terms of Service |
+| `/llms.txt` | Concise AI-crawler summary index |
+| `/llms-full.txt` | This complete single-file reference |
+
+### Authenticated Workspace Routes (`noindex`)
+
+| Route | Purpose |
+| :--- | :--- |
+| `/dashboard` | Authenticated link manager (search, sort, copy, QR code modal, delete, CSV export) |
+| `/dashboard/api` | Generate or rotate developer API keys (`Bearer xurl_live_...`) and view request quota |
+| `/dashboard/purchase-history` | Completed plan upgrades and billing history |
+| `/analytics` | Authenticated daily click rollups, human vs bot counts, devices, browsers, OS, countries, referrers, CSV export |
+
+---
+
+## 3. Pricing Plans (One-Time Payment · No Auto-Renewal)
+
+All paid plans are **one-time payments** for 30 days of upgraded limits — no subscriptions, no annual lock-in, no auto-renewal.
+
+| Plan | Price (INR) | Active Links | Default TTL | API Requests | Analytics Retention | Extras |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Guest** | ₹0 | 1 | Permanent | 0 | 7 days | No account required |
+| **Free** | ₹0 | 5 | Permanent | 50 | 7 days | Custom aliases, sandbox API |
+| **Starter** | ₹29 | 25 | Permanent | 2,500 | 30 days | Custom aliases |
+| **Pro** | ₹79 | 100 | Permanent | 15,000 | 90 days | CSV export |
+| **Business** (Popular) | ₹149 | 500 | Permanent | 60,000 | 180 days | UTM tracking, bot detection, CSV export |
+| **Enterprise** | ₹299 | 2,500 | Permanent | 300,000 | 365 days | UTM tracking, bot detection, CSV export |
+| **Big Enterprise** | ₹699 | 10,000 | Permanent | 1,000,000 | 365 days | UTM tracking, bot detection, CSV export |
+
+*(USD display approximates INR / 84. Live overrides may be served from `/api/config/public`.)*
+
+---
+
+## 4. REST API v1 Reference
+
+- **Base URL**: `https://xurl.eu.cc`
+- **Auth Header** (required on `/api/v1/*`): `Authorization: Bearer <XURL_API_KEY>`
+- **Content Type**: `application/json`
+
+### 4.1 Create a Short Link — `POST /api/v1/links`
+
+Creates a new short link under the authenticated API key owner.
+
+**Request Body:**
+- `url` (`string`, **required**): Full destination URL starting with `http://` or `https://`. *(Important: the field name is `url`, NOT `originalUrl`.)*
+- `customSlug` (`string`, optional): Custom alias (alphanumeric and hyphens).
+- `title` (`string`, optional): Friendly label shown in the dashboard.
+- Expiration (optional, send at most one):
+  - `permanent` (`boolean`): Set `true` for a non-expiring link.
+  - `expiresIn` (`number | string`): Seconds or duration text such as `"30s"`, `"2m"`, `"1h"`, `"7d"`, `"1y"`.
+  - `expiresAt` (`number | string`): Future Unix timestamp (seconds or ms) or ISO 8601 string.
+  - `ttlSeconds` / `ttl_seconds` (`number`): Relative lifetime in seconds.
+  - `ttlMinutes` / `ttl_minutes` (`number`): Relative lifetime in minutes.
+  - `ttlHours` / `ttl_hours` (`number`): Relative lifetime in hours.
+  - `ttlDays` / `ttl_days` (`number`): Relative lifetime in days.
+  - `ttlMs` / `ttl_ms` (`number`): Relative lifetime in milliseconds.
+
+**Response (`201 Created`):**
+```json
+{
+  "id": "release",
+  "shortUrl": "https://xurl.eu.cc/release",
+  "url": "https://example.com/release-notes",
+  "createdAt": 1735128000000,
+  "expiresAt": 1735732800000
+}
+```
+
+### 4.2 List Short Links — `GET /api/v1/links`
+
+Returns paginated links owned by the authenticated user, newest first.
+
+**Query Parameters:**
+- `limit` (`number`, optional): Page size from `1` to `100` (default: `20`).
+- `cursor` (`number`, optional): `pagination.nextCursor` timestamp from the previous response.
+
+**Response (`200 OK`):**
+```json
+{
+  "data": [
+    {
+      "id": "release",
+      "shortUrl": "https://xurl.eu.cc/release",
+      "url": "https://example.com/release-notes",
+      "title": "Release Notes",
+      "clicks": 128,
+      "createdAt": 1735128000000,
+      "expiresAt": null,
+      "status": "active"
+    }
+  ],
+  "pagination": {
+    "limit": 20,
+    "nextCursor": null,
+    "hasMore": false
+  }
+}
+```
+
+### 4.3 Delete a Short Link — `DELETE /api/v1/links/{id}`
+
+Permanently removes a link owned by the API key owner and invalidates its Redis cache entry.
+
+**Response (`200 OK`):**
+```json
+{
+  "success": true,
+  "id": "release"
+}
+```
+
+### 4.4 Retrieve Link Analytics — `GET /api/v1/links/{id}/analytics`
+
+Returns a 30-day aggregated click rollup for an owned link, with countries sorted descending.
+
+**Response (`200 OK`):**
+```json
+{
+  "id": "release",
+  "clicks": 128,
+  "countries": ["IN", "US", "GB"],
+  "timeline": [
+    { "date": "2026-12-24", "clicks": 42, "uniqueVisitors": 31 },
+    { "date": "2026-12-25", "clicks": 86, "uniqueVisitors": 64 }
+  ]
+}
+```
+
+### 4.5 Check Slug Availability — `GET /api/check-slug?slug=<candidate>`
+
+Public helper endpoint (no API key required) to check if a custom slug is free.
+
+**Response (`200 OK`):**
+```json
+{
+  "available": true
+}
+```
+
+> **Note:** There is no `GET /api/v1/links/{id}` endpoint. Use `GET /api/v1/links` to list links or `GET /api/v1/links/{id}/analytics` for per-link analytics.
+
+---
+
+## 5. Error Codes
+
+All non-2xx responses return JSON `{ "error": "Human-readable message" }`:
+- `400 Bad Request` — Missing/invalid `url`, malformed expiry, past timestamp, or unsafe payload.
+- `401 Unauthorized` — Missing or invalid API key in `Authorization: Bearer`.
+- `403 Forbidden` — Plan quota reached or accessing a link owned by another user.
+- `404 Not Found` — No link exists for the requested slug.
+- `409 Conflict` — Requested `customSlug` is already taken.
+- `429 Too Many Requests` — Rate limit triggered; retry with brief exponential backoff.
+- `500 Server Error` — Transient server failure; safe to retry with backoff.
+
+---
+
+## 6. Frequently Asked Questions
+
+**Do XURL links expire?**
+No. By default, shortened links across all tiers are permanent (never expire). Developers can optionally set per-link expiry via the API.
+
+**Can I shorten links without creating an account?**
+Yes. Guest users can create a quick link right from the homepage hero widget or `/app`. Sign in with Google to unlock custom aliases, history, QR exports, and analytics.
+
+**Does XURL have a developer API?**
+Yes. Authenticated accounts can generate an API key under `/dashboard/api` and integrate with `/api/v1/links`. Full interactive docs and copy-ready AI Prompts live at `/api-docs`.
+
+**Are paid plans recurring subscriptions?**
+No. All paid plans are transparent one-time payments for 30 days of upgraded limits with zero auto-renewal.
