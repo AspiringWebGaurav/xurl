@@ -64,7 +64,7 @@ export function QrModal({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-sm rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-6 shadow-2xl space-y-5"
+        className="w-full max-w-sm max-h-[90dvh] overflow-y-auto overscroll-contain rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-5 sm:p-6 shadow-2xl space-y-4 sm:space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between">
@@ -82,8 +82,15 @@ export function QrModal({
           </button>
         </div>
 
-        <div ref={svgRef} className="bg-white rounded-2xl p-6 flex items-center justify-center border border-black/5">
-          <QRCode value={url} size={200} level="M" fgColor="#0e1a10" bgColor="#ffffff" />
+        <div ref={svgRef} className="bg-white rounded-2xl p-4 sm:p-6 flex items-center justify-center border border-black/5">
+          <QRCode
+            value={url}
+            size={200}
+            level="M"
+            fgColor="#0e1a10"
+            bgColor="#ffffff"
+            className="w-full max-w-[200px] h-auto"
+          />
         </div>
 
         <p className="text-xs font-mono text-center text-[var(--ovs-ink2)] truncate">{url}</p>

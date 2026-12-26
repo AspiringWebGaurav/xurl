@@ -168,7 +168,7 @@ export function HeroShortener() {
               aria-label="Long URL"
               aria-invalid={pasteError ? true : undefined}
               aria-describedby={pasteError ? "hero-url-paste-error" : undefined}
-              className="flex-1 h-full min-w-0 bg-transparent border-0 outline-none text-[14px] sm:text-[15px] pr-1 text-ellipsis placeholder:truncate text-[#10150d] dark:text-[#edf1e6] placeholder:text-[#4b5546]/70 dark:placeholder:text-[#a5b09d]/70"
+              className="flex-1 h-full min-w-0 bg-transparent border-0 outline-none text-base sm:text-[15px] pr-1 text-ellipsis placeholder:truncate text-[#10150d] dark:text-[#edf1e6] placeholder:text-[#4b5546]/70 dark:placeholder:text-[#a5b09d]/70"
             />
             {url ? (
               <button
@@ -179,7 +179,7 @@ export function HeroShortener() {
                   urlInputRef.current?.focus();
                 }}
                 aria-label="Clear URL"
-                className="w-7 h-7 rounded-full inline-flex items-center justify-center shrink-0 text-[#4b5546] dark:text-[#a5b09d] hover:bg-black/6 dark:hover:bg-white/10 hover:text-[#10150d] dark:hover:text-[#edf1e6] transition-colors cursor-pointer"
+                className="w-9 h-9 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center shrink-0 text-[#4b5546] dark:text-[#a5b09d] hover:bg-black/6 dark:hover:bg-white/10 hover:text-[#10150d] dark:hover:text-[#edf1e6] transition-colors cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -274,7 +274,7 @@ export function HeroShortener() {
 
         {showAlias ? (
           <div className="px-2 pt-2 pb-1">
-            <div className="flex items-center gap-1 px-3 h-11 sm:h-10 rounded-xl bg-white/75 dark:bg-black/30 border border-black/8 dark:border-white/10 focus-within:border-[#3d6a12]/60 dark:focus-within:border-[#c4dc52]/60 focus-within:ring-2 focus-within:ring-[#3d6a12]/20 dark:focus-within:ring-[#c4dc52]/20 transition-all text-[13px]">
+            <div className="flex items-center gap-1 px-3 h-11 sm:h-10 rounded-xl bg-white/75 dark:bg-black/30 border border-black/8 dark:border-white/10 focus-within:border-[#3d6a12]/60 dark:focus-within:border-[#c4dc52]/60 focus-within:ring-2 focus-within:ring-[#3d6a12]/20 dark:focus-within:ring-[#c4dc52]/20 transition-all text-base sm:text-[13px]">
               <span className="font-mono text-[#4b5546] dark:text-[#a5b09d] shrink-0">xurl.eu.cc/</span>
               <input
                 type="text"
@@ -317,7 +317,7 @@ export function HeroShortener() {
               type="button"
               onClick={() => setQrOpen(true)}
               aria-label="Show QR code"
-              className="w-9 h-9 rounded-full border border-black/12 dark:border-white/15 inline-flex items-center justify-center text-[#10150d] dark:text-[#edf1e6] cursor-pointer"
+              className="w-10 h-10 sm:w-9 sm:h-9 rounded-full border border-black/12 dark:border-white/15 inline-flex items-center justify-center text-[#10150d] dark:text-[#edf1e6] cursor-pointer"
             >
               <QrCode className="w-4 h-4" />
             </button>
@@ -326,7 +326,7 @@ export function HeroShortener() {
               target="_blank"
               rel="noreferrer"
               aria-label="Open short link"
-              className="w-9 h-9 rounded-full border border-black/12 dark:border-white/15 inline-flex items-center justify-center text-[#10150d] dark:text-[#edf1e6]"
+              className="w-10 h-10 sm:w-9 sm:h-9 rounded-full border border-black/12 dark:border-white/15 inline-flex items-center justify-center text-[#10150d] dark:text-[#edf1e6]"
             >
               <ExternalLink className="w-4 h-4" />
             </a>

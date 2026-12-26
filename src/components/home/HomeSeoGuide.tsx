@@ -62,7 +62,7 @@ export function HomeSeoGuide() {
       aria-labelledby="xurl-guide-heading"
       className="relative z-10 border-t border-[var(--ovs-line)] bg-[var(--ovs-paper)] text-[var(--ovs-ink)]"
     >
-      <article className="mx-auto max-w-[1160px] px-6 sm:px-10 py-20 sm:py-24 space-y-16">
+      <article className="mx-auto max-w-[1160px] px-4 sm:px-8 lg:px-10 py-14 sm:py-20 lg:py-24 space-y-12 sm:space-y-16">
         {/* Intro */}
         <header className="max-w-3xl space-y-4">
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[var(--ovs-accent)]">

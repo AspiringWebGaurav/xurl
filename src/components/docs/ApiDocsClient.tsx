@@ -580,7 +580,7 @@ export function ApiDocsClient() {
       <div className="fixed top-[calc(4rem+env(safe-area-inset-top))] inset-x-0 z-40 h-11 md:h-12 bg-[#f3f3f3] dark:bg-[#171717] border-b border-[#0d0d0d]/[0.05] dark:border-white/[0.08]">
         <nav
           aria-label="API sections"
-          className="h-full pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] md:px-6 lg:px-8 flex items-center gap-0.5 md:gap-1 overflow-x-auto no-scrollbar"
+          className="h-full pl-[max(0.5rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] sm:pl-4 md:px-6 lg:px-8 flex items-center gap-0 sm:gap-0.5 md:gap-1 overflow-x-auto no-scrollbar"
         >
           {DOCS_TABS.map((tab) => {
             const active = activeTab === tab.id;
@@ -589,24 +589,28 @@ export function ApiDocsClient() {
                 key={tab.id}
                 type="button"
                 onClick={() => navigateTo(tab.id)}
-                className={`relative h-[43px] md:h-[47px] inline-flex items-center text-[13.5px] md:text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                className={`relative h-[43px] md:h-[47px] inline-flex items-center text-[12.5px] sm:text-[13.5px] md:text-[14px] font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                   active
                     ? "text-[#111827] dark:text-white"
                     : "text-[#5d5d5d] dark:text-[#a3a3a3] hover:text-[#0d0d0d] dark:hover:text-white"
                 }`}
               >
-                <span className="px-2 md:px-2.5 py-1">{tab.label}</span>
+                <span className="px-1.5 sm:px-2 md:px-2.5 py-1">{tab.label}</span>
                 {active ? (
                   <motion.span
                     layoutId="openai-docs-tab-underline"
                     transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                    className="absolute inset-x-2 md:inset-x-2.5 bottom-0 h-[2px] rounded-t-[4px] bg-[#181818] dark:bg-white"
+                    className="absolute inset-x-1.5 sm:inset-x-2 md:inset-x-2.5 bottom-0 h-[2px] rounded-t-[4px] bg-[#181818] dark:bg-white"
                   />
                 ) : null}
               </button>
             );
           })}
         </nav>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none lg:hidden absolute inset-y-0 right-0 w-5 bg-gradient-to-l from-[#f3f3f3] dark:from-[#171717] to-transparent"
+        />
       </div>
 
       {/* Left Fixed Sidebar (218px, borderless) */}

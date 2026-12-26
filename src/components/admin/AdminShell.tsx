@@ -450,7 +450,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <Link
                 href={customPricingPending > 0 ? "/admin/custom-pricing" : "/admin"}
                 aria-label={`${totalActionablePending} pending admin item${totalActionablePending === 1 ? "" : "s"}`}
-                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 sm:px-3 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors shrink-0"
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/12 px-2 sm:px-3 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors shrink-0"
               >
                 <span className="relative flex h-2 w-2 shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-75" />
@@ -463,7 +463,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
             <Link
               href="/dashboard"
-              className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--ovs-line)] px-3.5 text-xs font-medium text-[var(--ovs-ink2)] hover:text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors"
+              aria-label="Back to App"
+              className="inline-flex h-9 w-9 sm:w-auto items-center justify-center gap-1.5 rounded-full border border-[var(--ovs-line)] sm:px-3.5 text-xs font-medium text-[var(--ovs-ink2)] hover:text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors shrink-0"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
               <span className="hidden sm:inline">Back to App</span>
@@ -491,7 +492,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 disabled={signingOut}
                 aria-busy={signingOut}
                 aria-label={signingOut ? "Signing out" : "Sign out"}
-                className="h-9 px-3 rounded-full border border-[var(--ovs-line)] inline-flex items-center gap-1.5 text-xs font-medium hover:bg-[var(--ovs-ink)]/5 transition-all cursor-pointer disabled:opacity-65 disabled:cursor-wait"
+                className="h-9 w-9 sm:w-auto sm:px-3 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center gap-1.5 text-xs font-medium hover:bg-[var(--ovs-ink)]/5 transition-all cursor-pointer disabled:opacity-65 disabled:cursor-wait shrink-0"
               >
                 {signingOut ? (
                   <BrandLoader size="xs" decorative className="text-[var(--ovs-accent)]" />
@@ -512,7 +513,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
         </main>
       ) : !user || !isAdmin ? (
-        <main className="relative h-[calc(100svh-57px)] w-full overflow-hidden flex flex-col justify-center px-6 sm:px-10 lg:px-16">
+        <main className="relative min-h-[calc(100svh-57px)] w-full overflow-x-clip flex flex-col justify-center px-4 sm:px-10 lg:px-16 py-8 sm:py-10">
           {/* Oversized subtle botanical brand watermark */}
           <div
             aria-hidden="true"

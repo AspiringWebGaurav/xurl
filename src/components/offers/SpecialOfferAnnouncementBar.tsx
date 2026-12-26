@@ -114,7 +114,7 @@ export function SpecialOfferAnnouncementBar() {
                 onClick={handleDismiss}
                 aria-label="Hide special offer bar"
                 title="Hide offer bar"
-                className="w-6.5 h-6.5 rounded-full inline-flex items-center justify-center text-[#a5b09d] hover:text-[#edf1e6] hover:bg-white/12 transition-colors cursor-pointer"
+                className="w-8 h-8 sm:w-7 sm:h-7 rounded-full inline-flex items-center justify-center text-[#a5b09d] hover:text-[#edf1e6] hover:bg-white/12 transition-colors cursor-pointer shrink-0"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

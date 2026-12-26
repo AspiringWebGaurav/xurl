@@ -890,7 +890,7 @@ export function CustomPricingSection({
                           clearFieldError("email");
                         }}
                         placeholder="you@company.com"
-                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:ring-2 transition-colors ${
+                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-base sm:text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:ring-2 transition-colors ${
                           fieldErrors.email
                             ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
                             : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
@@ -922,7 +922,7 @@ export function CustomPricingSection({
                           clearFieldError("company");
                         }}
                         placeholder="Acme Corp"
-                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:ring-2 transition-colors ${
+                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-base sm:text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:ring-2 transition-colors ${
                           fieldErrors.company
                             ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
                             : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
@@ -959,7 +959,7 @@ export function CustomPricingSection({
                           setActivePreset(null);
                           clearFieldError("links");
                         }}
-                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:ring-2 transition-colors ${
+                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-base sm:text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:ring-2 transition-colors ${
                           fieldErrors.links
                             ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
                             : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
@@ -991,7 +991,7 @@ export function CustomPricingSection({
                           setActivePreset(null);
                           clearFieldError("apiCalls");
                         }}
-                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:ring-2 transition-colors ${
+                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-base sm:text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:ring-2 transition-colors ${
                           fieldErrors.apiCalls
                             ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
                             : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
@@ -1034,7 +1034,7 @@ export function CustomPricingSection({
                             setActivePreset(null);
                             clearFieldError("proposedPrice");
                           }}
-                          className={`w-full h-11 sm:h-9 pl-7 pr-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] font-semibold tabular-nums text-[var(--ovs-accent)] outline-none focus-visible:ring-2 transition-colors ${
+                          className={`w-full h-11 sm:h-9 pl-7 pr-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-base sm:text-[13px] font-semibold tabular-nums text-[var(--ovs-accent)] outline-none focus-visible:ring-2 transition-colors ${
                             fieldErrors.proposedPrice
                               ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
                               : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
@@ -1084,7 +1084,7 @@ export function CustomPricingSection({
                         clearFieldError("notes");
                       }}
                       placeholder="Traffic details, SLA, or integration notes..."
-                      className={`w-full h-[58px] px-3 py-2 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:ring-2 transition-colors resize-none ${
+                      className={`w-full min-h-[68px] sm:h-[58px] px-3 py-2 rounded-lg border bg-[var(--ovs-paper)]/75 text-base sm:text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:ring-2 transition-colors resize-none ${
                         fieldErrors.notes
                           ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
                           : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
@@ -1166,7 +1166,7 @@ export function CustomPricingSection({
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="group w-full min-h-[46px] sm:min-h-[44px] h-11 px-4 sm:px-6 rounded-full bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[13px] sm:text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ovs-card)]"
+                    className="group w-full min-h-[46px] sm:min-h-[44px] py-2.5 px-4 sm:px-6 rounded-full bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[13px] sm:text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 text-center leading-tight hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ovs-card)]"
                   >
                     {submitting ? (
                       <>

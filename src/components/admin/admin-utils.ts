@@ -90,22 +90,22 @@ export function formatDateShort(ts?: number | null): string {
 }
 
 export const ADMIN_CARD =
-  "rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-5 sm:p-6 shadow-[0_12px_36px_-24px_rgba(10,20,8,0.2)]";
+  "rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-4 sm:p-6 shadow-[0_12px_36px_-24px_rgba(10,20,8,0.2)]";
 
 export const ADMIN_INPUT =
-  "h-10 w-full rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/70 px-3.5 text-sm text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--ovs-accent)]/40 transition-shadow";
+  "h-11 sm:h-10 w-full rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/70 px-3.5 text-base sm:text-sm text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--ovs-accent)]/40 transition-shadow";
 
 export const ADMIN_TEXTAREA =
-  "w-full rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/70 px-3.5 py-2.5 text-sm text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--ovs-accent)]/40 transition-shadow";
+  "w-full rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/70 px-3.5 py-2.5 text-base sm:text-sm text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/60 focus:outline-none focus:ring-2 focus:ring-[var(--ovs-accent)]/40 transition-shadow";
 
 export const ADMIN_BTN_PRIMARY =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[var(--ovs-ink)] px-5 text-xs font-semibold text-[var(--ovs-paper)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity cursor-pointer";
+  "inline-flex h-11 sm:h-10 items-center justify-center gap-2 rounded-full bg-[var(--ovs-ink)] px-5 text-xs font-semibold text-[var(--ovs-paper)] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity cursor-pointer";
 
 export const ADMIN_BTN_ACCENT =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[var(--ovs-accent)] px-5 text-xs font-semibold text-[#10150d] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity cursor-pointer";
+  "inline-flex h-11 sm:h-10 items-center justify-center gap-2 rounded-full bg-[var(--ovs-accent)] px-5 text-xs font-semibold text-[#10150d] hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed transition-opacity cursor-pointer";
 
 export const ADMIN_BTN_SECONDARY =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-full border border-[var(--ovs-line)] bg-[var(--ovs-card)] px-4 text-xs font-semibold text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer";
+  "inline-flex h-11 sm:h-10 items-center justify-center gap-2 rounded-full border border-[var(--ovs-line)] bg-[var(--ovs-card)] px-4 text-xs font-semibold text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer";
 
 export const ADMIN_BTN_DANGER =
-  "inline-flex h-10 items-center justify-center gap-2 rounded-full bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer";
+  "inline-flex h-11 sm:h-10 items-center justify-center gap-2 rounded-full bg-red-600 px-4 text-xs font-semibold text-white hover:bg-red-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors cursor-pointer";

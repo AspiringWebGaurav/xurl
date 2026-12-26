@@ -768,7 +768,7 @@ export default function AppWorkbenchPage() {
                   onChange={(e) => setCustomSlug(e.target.value.replace(/[^a-zA-Z0-9-]/g, "").slice(0, 30))}
                   placeholder="launch-2026"
                   disabled={!user}
-                  className="flex-1 h-full min-w-0 bg-transparent outline-none font-mono text-sm disabled:opacity-50"
+                  className="flex-1 h-full min-w-0 bg-transparent outline-none font-mono text-base sm:text-sm disabled:opacity-50"
                 />
                 {slugStatus === "checking" ? <BrandLoader size="xs" decorative className="text-[var(--ovs-ink2)]" /> : null}
                 {slugStatus === "available" ? <span className="text-[11px] font-medium text-[var(--ovs-accent)]">Free</span> : null}
@@ -791,7 +791,7 @@ export default function AppWorkbenchPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value.slice(0, 80))}
               placeholder="Product launch post"
-              className="w-full h-10 sm:h-11 px-3.5 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)] outline-none focus:border-[var(--ovs-accent)] focus:ring-2 focus:ring-[var(--ovs-accent)]/20 transition-all text-sm"
+              className="w-full h-10 sm:h-11 px-3.5 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)] outline-none focus:border-[var(--ovs-accent)] focus:ring-2 focus:ring-[var(--ovs-accent)]/20 transition-all text-base sm:text-sm"
             />
           </div>
         </div>
@@ -945,7 +945,7 @@ export default function AppWorkbenchPage() {
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 30, stiffness: 280 }}
-              className="fixed right-0 top-0 bottom-0 z-[60] w-[400px] max-w-[92vw] bg-[var(--ovs-card)] border-l border-[var(--ovs-line)] shadow-2xl flex flex-col"
+              className="fixed right-0 top-0 bottom-0 z-[60] w-[400px] max-w-[92vw] bg-[var(--ovs-card)] border-l border-[var(--ovs-line)] shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
             >
               <div className="flex items-center justify-between px-5 py-4 border-b border-[var(--ovs-line)] shrink-0">
                 <div className="flex items-center gap-2">

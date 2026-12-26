@@ -144,7 +144,7 @@ export function AppShell({
         {...navInteractionHandlers}
       >
         <div
-          className={`relative pointer-events-auto w-full px-4 sm:px-6 lg:px-8 rounded-full border flex items-center justify-between gap-3 transition-[height,background-color,border-color,box-shadow] duration-300 ${
+          className={`relative pointer-events-auto w-full px-2.5 sm:px-6 lg:px-8 rounded-full border flex items-center justify-between gap-1.5 sm:gap-3 transition-[height,background-color,border-color,box-shadow] duration-300 ${
             navScrolled && !fitViewport
               ? "h-12 sm:h-[52px] border-[var(--ovs-line)] bg-[var(--ovs-paper)]/86 backdrop-blur-xl saturate-125 shadow-[0_0_0_1px_color-mix(in_srgb,var(--ovs-ink)_6%,transparent),0_12px_32px_-12px_rgba(10,20,8,0.32)]"
               : "h-13 sm:h-[58px] border-[var(--ovs-line)] bg-[var(--ovs-paper)]/80 backdrop-blur-xl shadow-[0_10px_36px_-20px_rgba(10,20,8,0.35)]"
@@ -179,7 +179,7 @@ export function AppShell({
               }
             }}
             aria-label={navShowTopHint ? "Back to top" : "XURL Home"}
-            className="relative z-10 inline-flex items-center gap-2 font-semibold tracking-tight text-[17px] text-[var(--ovs-ink)] shrink-0"
+            className="relative z-10 inline-flex items-center gap-1.5 sm:gap-2 font-semibold tracking-tight text-[15.5px] sm:text-[17px] text-[var(--ovs-ink)] shrink-0 pl-1 sm:pl-0"
           >
             <AnimatePresence mode="wait" initial={false}>
               {navShowTopHint && !fitViewport ? (
@@ -270,7 +270,7 @@ export function AppShell({
           </nav>
 
           {/* Right actions */}
-          <div className="relative z-10 flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="relative z-10 flex items-center gap-1 sm:gap-2 shrink-0">
             <AnimatePresence>
               {navScrolled && !fitViewport ? (
                 <motion.div
@@ -296,7 +296,7 @@ export function AppShell({
               type="button"
               onClick={(e) => toggleTheme(e)}
               aria-label={resolvedTheme === "dark" ? "Switch to daylight" : "Switch to dusk"}
-              className="w-10 h-10 sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center border border-[var(--ovs-line)] text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors cursor-pointer"
+              className="w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--ovs-line)] text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors cursor-pointer shrink-0"
             >
               <span key={resolvedTheme} className="xurl-theme-icon">
                 {resolvedTheme === "dark" ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -320,7 +320,7 @@ export function AppShell({
               aria-label={drawerOpen ? "Close menu" : "Open menu"}
               aria-expanded={drawerOpen}
               aria-controls="appshell-mobile-drawer"
-              className="lg:hidden w-10 h-10 sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center border border-[var(--ovs-line)] cursor-pointer hover:bg-[var(--ovs-ink)]/5 transition-colors"
+              className="lg:hidden w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--ovs-line)] cursor-pointer hover:bg-[var(--ovs-ink)]/5 transition-colors shrink-0"
             >
               {drawerOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
             </button>
@@ -348,7 +348,7 @@ export function AppShell({
               animate={{ x: 0 }}
               exit={{ x: "100%" }}
               transition={{ type: "spring", damping: 28, stiffness: 260 }}
-              className="fixed right-0 top-0 bottom-0 z-50 w-[290px] max-w-[85vw] bg-[var(--ovs-card)] border-l border-[var(--ovs-line)] p-6 flex flex-col justify-between lg:hidden shadow-2xl overflow-y-auto"
+              className="fixed right-0 top-0 bottom-0 z-50 w-[290px] max-w-[88vw] bg-[var(--ovs-card)] border-l border-[var(--ovs-line)] px-5 pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))] flex flex-col justify-between lg:hidden shadow-2xl overflow-y-auto overscroll-contain"
             >
               <div className="space-y-6">
                 <div className="flex items-center justify-between">
@@ -393,7 +393,41 @@ export function AppShell({
                 </nav>
               </div>
 
-              <div className="pt-4 border-t border-[var(--ovs-line)] space-y-2">
+              <div className="pt-4 border-t border-[var(--ovs-line)] space-y-3">
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-[11.5px] text-[var(--ovs-ink2)]">
+                  <Link
+                    href="/profile"
+                    onClick={() => setDrawerOpen(false)}
+                    className="hover:text-[var(--ovs-ink)] py-1"
+                  >
+                    Profile
+                  </Link>
+                  <Link
+                    href="/data-export"
+                    onClick={() => setDrawerOpen(false)}
+                    className="hover:text-[var(--ovs-ink)] py-1"
+                  >
+                    Data Export
+                  </Link>
+                  <Link
+                    href="/terms"
+                    target={footerLinksNewTab ? "_blank" : undefined}
+                    rel={footerLinksNewTab ? "noopener noreferrer" : undefined}
+                    onClick={() => setDrawerOpen(false)}
+                    className="hover:text-[var(--ovs-ink)] py-1"
+                  >
+                    Terms
+                  </Link>
+                  <Link
+                    href="/privacy"
+                    target={footerLinksNewTab ? "_blank" : undefined}
+                    rel={footerLinksNewTab ? "noopener noreferrer" : undefined}
+                    onClick={() => setDrawerOpen(false)}
+                    className="hover:text-[var(--ovs-ink)] py-1"
+                  >
+                    Privacy
+                  </Link>
+                </div>
                 {user ? (
                   <>
                     <p className="text-xs text-[var(--ovs-ink2)] truncate">{user.email}</p>
@@ -492,12 +526,12 @@ export function AppShell({
               <Link
                 key={item.href}
                 href={item.href}
-                className={`flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full text-[10.5px] font-medium transition-colors ${
+                className={`min-w-0 min-h-[44px] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-full text-[10px] sm:text-[10.5px] font-medium transition-colors ${
                   active ? "text-[var(--ovs-accent)]" : "text-[var(--ovs-ink2)]"
                 }`}
               >
-                <Icon className="w-[18px] h-[18px]" strokeWidth={active ? 2.4 : 1.8} />
-                <span>{item.label}</span>
+                <Icon className="w-[18px] h-[18px] shrink-0" strokeWidth={active ? 2.4 : 1.8} />
+                <span className="truncate max-w-full px-0.5">{item.label}</span>
               </Link>
             );
           })}

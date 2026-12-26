@@ -96,7 +96,7 @@ export function HistorySidebar() {
         onClick={() => setOpen(true)}
         aria-label="Open link history"
         title="Link history"
-        className="w-10 h-10 sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center border border-[var(--ovs-line)] text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors cursor-pointer"
+        className="w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--ovs-line)] text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors cursor-pointer shrink-0"
       >
         <History className="w-4 h-4" aria-hidden="true" />
       </button>
@@ -121,7 +121,7 @@ export function HistorySidebar() {
                     animate={{ x: 0 }}
                     exit={prefersReducedMotion ? undefined : { x: "100%" }}
                     transition={{ type: "spring", damping: 30, stiffness: 280 }}
-                    className="fixed right-0 top-0 bottom-0 z-[95] w-[340px] max-w-[92vw] bg-[var(--ovs-card)] border-l border-[var(--ovs-line)] shadow-2xl flex flex-col"
+                    className="fixed right-0 top-0 bottom-0 z-[95] w-[340px] max-w-[92vw] bg-[var(--ovs-card)] border-l border-[var(--ovs-line)] shadow-2xl flex flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
                   >
               <div className="px-5 py-4 border-b border-[var(--ovs-line)] flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2">
@@ -138,7 +138,7 @@ export function HistorySidebar() {
                 </button>
               </div>
 
-              <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              <div className="flex-1 overflow-y-auto overscroll-contain p-4 space-y-2.5">
                 {loading ? (
                   <div className="py-12 flex flex-col items-center gap-2 text-xs text-[var(--ovs-ink2)]">
                     <BrandLoader size="sm" decorative className="text-[var(--ovs-accent)]" />
@@ -167,7 +167,7 @@ export function HistorySidebar() {
                             type="button"
                             onClick={() => handleCopy(item.slug, item.id || item.slug)}
                             aria-label={`Copy /${item.slug}`}
-                            className="w-7 h-7 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/6 cursor-pointer"
+                            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/6 cursor-pointer"
                           >
                             {copiedId === (item.id || item.slug) ? (
                               <Check className="w-3.5 h-3.5 text-[var(--ovs-accent)]" aria-hidden="true" />
@@ -180,7 +180,7 @@ export function HistorySidebar() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label={`Open /${item.slug}`}
-                            className="w-7 h-7 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/6"
+                            className="w-9 h-9 sm:w-8 sm:h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/6"
                           >
                             <ExternalLink className="w-3.5 h-3.5 text-[var(--ovs-ink2)]" aria-hidden="true" />
                           </a>

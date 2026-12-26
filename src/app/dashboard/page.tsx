@@ -339,14 +339,14 @@ export default function DashboardPage() {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   placeholder="Search slug, title, or destination URL…"
-                  className="flex-1 min-w-0 bg-transparent outline-none text-sm"
+                  className="flex-1 min-w-0 bg-transparent outline-none text-base sm:text-sm"
                 />
               </div>
               <div className="flex items-center gap-2">
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as "newest" | "clicks")}
-                  className="h-9 px-3 rounded-full border border-[var(--ovs-line)] bg-transparent text-xs outline-none"
+                  className="h-10 sm:h-9 px-3 rounded-full border border-[var(--ovs-line)] bg-transparent text-base sm:text-xs outline-none"
                 >
                   <option value="newest">Newest first</option>
                   <option value="clicks">Most clicks</option>
@@ -355,7 +355,7 @@ export default function DashboardPage() {
                   type="button"
                   onClick={exportCsv}
                   disabled={filtered.length === 0}
-                  className="h-9 px-3.5 rounded-full border border-[var(--ovs-line)] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--ovs-ink)]/5 cursor-pointer disabled:opacity-50"
+                  className="h-10 sm:h-9 px-3.5 rounded-full border border-[var(--ovs-line)] text-xs font-medium inline-flex items-center gap-1.5 hover:bg-[var(--ovs-ink)]/5 cursor-pointer disabled:opacity-50"
                 >
                   <Download className="w-3.5 h-3.5" aria-hidden="true" /> CSV
                 </button>
@@ -398,12 +398,12 @@ export default function DashboardPage() {
                           <strong>{item.totalClicks || 0}</strong>{" "}
                           <span className="text-[var(--ovs-ink2)]">clicks</span>
                         </span>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5 sm:gap-1">
                           <button
                             type="button"
                             onClick={() => handleCopy(item.slug)}
                             aria-label="Copy link"
-                            className="w-8 h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/5 cursor-pointer"
+                            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/5 cursor-pointer"
                           >
                             {copiedSlug === item.slug ? (
                               <Check className="w-3.5 h-3.5 text-[var(--ovs-accent)]" aria-hidden="true" />
@@ -415,7 +415,7 @@ export default function DashboardPage() {
                             type="button"
                             onClick={() => setQrItem({ url: shortUrl, slug: item.slug })}
                             aria-label="Show QR"
-                            className="w-8 h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/5 cursor-pointer"
+                            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/5 cursor-pointer"
                           >
                             <QrCode className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
@@ -424,7 +424,7 @@ export default function DashboardPage() {
                             target="_blank"
                             rel="noopener noreferrer"
                             aria-label="Open link"
-                            className="w-8 h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/5"
+                            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center hover:bg-[var(--ovs-ink)]/5"
                           >
                             <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                           </a>
@@ -432,7 +432,7 @@ export default function DashboardPage() {
                             type="button"
                             onClick={() => handleDelete(item.slug)}
                             aria-label="Delete link"
-                            className="w-8 h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center text-red-500 hover:bg-red-500/10 cursor-pointer"
+                            className="w-10 h-10 sm:w-8 sm:h-8 rounded-full border border-[var(--ovs-line)] inline-flex items-center justify-center text-red-500 hover:bg-red-500/10 cursor-pointer"
                           >
                             <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>

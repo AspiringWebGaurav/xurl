@@ -180,28 +180,28 @@ export default function AnalyticsPage() {
         <AnalyticsGate mode="upgrade" planName={data?.plan} />
       ) : (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
-            <div className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-5">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
+            <div className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-3.5 sm:p-5 min-w-0">
               <p className="text-xs text-[var(--ovs-ink2)]">Total Clicks</p>
-              <p className="text-2xl sm:text-3xl font-semibold tabular-nums mt-1">
+              <p className="text-2xl sm:text-3xl font-semibold tabular-nums mt-1 truncate">
                 {(data?.summary?.totalClicks ?? 0).toLocaleString()}
               </p>
             </div>
-            <div className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-5">
+            <div className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-3.5 sm:p-5 min-w-0">
               <p className="text-xs text-[var(--ovs-ink2)]">Active Links</p>
-              <p className="text-2xl sm:text-3xl font-semibold tabular-nums mt-1">
+              <p className="text-2xl sm:text-3xl font-semibold tabular-nums mt-1 truncate">
                 {(data?.summary?.activeLinks ?? 0).toLocaleString()}
               </p>
             </div>
-            <div className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-5">
+            <div className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-3.5 sm:p-5 min-w-0">
               <p className="text-xs text-[var(--ovs-ink2)]">Human Clicks</p>
-              <p className="text-2xl sm:text-3xl font-semibold tabular-nums mt-1">
+              <p className="text-2xl sm:text-3xl font-semibold tabular-nums mt-1 truncate">
                 {(data?.humans ?? 0).toLocaleString()}
               </p>
             </div>
-            <div className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-5">
+            <div className="rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] p-3.5 sm:p-5 min-w-0">
               <p className="text-xs text-[var(--ovs-ink2)]">Bot / Preview</p>
-              <p className="text-2xl sm:text-3xl font-semibold tabular-nums mt-1">
+              <p className="text-2xl sm:text-3xl font-semibold tabular-nums mt-1 truncate">
                 {(data?.bots ?? 0).toLocaleString()}
               </p>
             </div>

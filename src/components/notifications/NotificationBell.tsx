@@ -190,7 +190,7 @@ export function NotificationBell() {
         aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
         aria-expanded={open}
         aria-haspopup="menu"
-        className="relative w-10 h-10 sm:w-9 sm:h-9 rounded-full inline-flex items-center justify-center border border-[var(--ovs-line)] text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors cursor-pointer"
+        className="relative w-9 h-9 rounded-full inline-flex items-center justify-center border border-[var(--ovs-line)] text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors cursor-pointer shrink-0"
       >
         <Bell className="w-4 h-4" aria-hidden="true" />
         {unreadCount > 0 ? (
@@ -209,7 +209,7 @@ export function NotificationBell() {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.97 }}
             transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 mt-2 w-[320px] sm:w-[360px] max-w-[calc(100vw-24px)] rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)]/96 backdrop-blur-xl shadow-[0_24px_60px_-20px_rgba(10,20,8,0.38)] overflow-hidden z-[65]"
+            className="fixed left-3 right-3 top-[max(72px,calc(env(safe-area-inset-top)+66px+var(--xurl-offer-bar-h,0px)))] sm:absolute sm:left-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-[360px] rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)]/96 backdrop-blur-xl shadow-[0_24px_60px_-20px_rgba(10,20,8,0.38)] overflow-hidden z-[65]"
           >
             <div className="px-4 py-3 border-b border-[var(--ovs-line)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">

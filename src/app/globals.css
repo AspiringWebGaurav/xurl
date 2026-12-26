@@ -628,6 +628,23 @@ html.lenis body {
   text-overflow: ellipsis;
 }
 
+@media (max-width: 480px) {
+  .xurl-nav-progress-section {
+    display: none;
+  }
+  .xurl-nav-progress-chip {
+    padding: 4px 8px;
+    font-size: 10.5px;
+    gap: 5px;
+  }
+}
+
+@media (max-width: 360px) {
+  .xurl-nav-progress-chip {
+    display: none;
+  }
+}
+
 .xurl-nav-progress-pct {
   color: var(--ovs-ink2);
   font-variant-numeric: tabular-nums;

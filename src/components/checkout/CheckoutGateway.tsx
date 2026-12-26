@@ -441,7 +441,7 @@ export function CheckoutGateway() {
         <div className="relative z-10 flex items-center justify-between gap-3">
           <Link
             href="/#pricing"
-            className="h-8 sm:h-9 px-3 sm:px-3.5 rounded-full border border-white/15 bg-white/6 hover:bg-white/12 text-[12px] sm:text-[13px] font-medium inline-flex items-center gap-1.5 text-[#edf1e6] transition-colors"
+            className="h-9 px-3 sm:px-3.5 rounded-full border border-white/15 bg-white/6 hover:bg-white/12 text-[12px] sm:text-[13px] font-medium inline-flex items-center gap-1.5 text-[#edf1e6] transition-colors"
           >
             <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Back</span>
@@ -587,7 +587,7 @@ export function CheckoutGateway() {
             <button
               type="button"
               onClick={() => void handleSwitchAccount()}
-              className="text-[12px] font-medium text-[var(--ovs-accent)] hover:underline cursor-pointer shrink-0"
+              className="py-2 px-2 -mr-2 text-[12px] font-medium text-[var(--ovs-accent)] hover:underline cursor-pointer shrink-0"
             >
               Switch
             </button>
@@ -659,14 +659,14 @@ export function CheckoutGateway() {
                 value={promoInput}
                 onChange={(e) => setPromoInput(e.target.value.toUpperCase())}
                 placeholder="Enter code"
-                className="flex-1 min-w-0 h-9 sm:h-10 px-3 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] text-[12.5px] font-mono uppercase text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20"
+                className="flex-1 min-w-0 h-11 sm:h-10 px-3 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] text-base sm:text-[13px] font-mono uppercase text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20"
               />
               {appliedPromo ? (
                 <button
                   type="button"
                   onClick={handleRemovePromo}
                   aria-label="Remove promo code"
-                  className="h-9 sm:h-10 px-3 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] text-[12px] font-medium text-[var(--ovs-ink2)] hover:text-[var(--ovs-ink)] inline-flex items-center gap-1 cursor-pointer"
+                  className="h-11 sm:h-10 px-3 rounded-xl border border-[var(--ovs-line)] bg-[var(--ovs-card)] text-[12px] font-medium text-[var(--ovs-ink2)] hover:text-[var(--ovs-ink)] inline-flex items-center gap-1 cursor-pointer"
                 >
                   <X className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>Clear</span>
@@ -675,7 +675,7 @@ export function CheckoutGateway() {
                 <button
                   type="submit"
                   disabled={promoBusy || !promoInput.trim()}
-                  className="h-9 sm:h-10 px-4 rounded-xl bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[12.5px] font-semibold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5 shrink-0"
+                  className="h-11 sm:h-10 px-4 rounded-xl bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[12.5px] font-semibold cursor-pointer disabled:opacity-45 inline-flex items-center gap-1.5 shrink-0"
                 >
                   {promoBusy ? <BrandLoader size="xs" decorative /> : null}
                   <span>Apply</span>
