@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
@@ -28,6 +29,11 @@ export function HistorySidebar() {
   const { user, getIdToken } = useAuth();
   const prefersReducedMotion = useReducedMotion();
   const [open, setOpen] = React.useState(false);
+  const mounted = React.useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
   const [links, setLinks] = React.useState<HistoryLink[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [copiedId, setCopiedId] = React.useState<string | null>(null);
@@ -95,26 +101,28 @@ export function HistorySidebar() {
         <History className="w-4 h-4" aria-hidden="true" />
       </button>
 
-      <AnimatePresence>
-        {open ? (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setOpen(false)}
-              className="fixed inset-0 z-[75] bg-black/40 backdrop-blur-xs"
-            />
-            <motion.aside
-              role="dialog"
-              aria-modal="true"
-              aria-label="Recent link history"
-              initial={prefersReducedMotion ? false : { x: "100%" }}
-              animate={{ x: 0 }}
-              exit={prefersReducedMotion ? undefined : { x: "100%" }}
-              transition={{ type: "spring", damping: 30, stiffness: 280 }}
-              className="fixed right-0 top-0 bottom-0 z-[80] w-[340px] max-w-[92vw] bg-[var(--ovs-card)] border-l border-[var(--ovs-line)] shadow-2xl flex flex-col"
-            >
+      {mounted
+        ? createPortal(
+            <AnimatePresence>
+              {open ? (
+                <>
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onClick={() => setOpen(false)}
+                    className="fixed inset-0 z-[90] bg-black/40 backdrop-blur-xs"
+                  />
+                  <motion.aside
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="Recent link history"
+                    initial={prefersReducedMotion ? false : { x: "100%" }}
+                    animate={{ x: 0 }}
+                    exit={prefersReducedMotion ? undefined : { x: "100%" }}
+                    transition={{ type: "spring", damping: 30, stiffness: 280 }}
+                    className="fixed right-0 top-0 bottom-0 z-[95] w-[340px] max-w-[92vw] bg-[var(--ovs-card)] border-l border-[var(--ovs-line)] shadow-2xl flex flex-col"
+                  >
               <div className="px-5 py-4 border-b border-[var(--ovs-line)] flex items-center justify-between gap-3 shrink-0">
                 <div className="flex items-center gap-2">
                   <History className="w-4 h-4 text-[var(--ovs-accent)]" aria-hidden="true" />
@@ -201,10 +209,13 @@ export function HistorySidebar() {
                   Open full dashboard
                 </Link>
               </div>
-            </motion.aside>
-          </>
-        ) : null}
-      </AnimatePresence>
+                  </motion.aside>
+                </>
+              ) : null}
+            </AnimatePresence>,
+            document.body
+          )
+        : null}
     </>
   );
 }

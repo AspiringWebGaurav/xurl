@@ -6,9 +6,12 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   BarChart3,
   ChevronDown,
+  CreditCard,
   Crown,
   Download,
   KeyRound,
+  LayoutDashboard,
+  Link2,
   LogOut,
   Receipt,
   Shield,
@@ -86,10 +89,13 @@ export function UserAccountDropdown({ isAdmin }: UserAccountDropdownProps) {
     subtitle?: string;
     icon: React.ComponentType<{ className?: string }>;
   }> = [
+    { href: "/app", label: "Shorten", icon: Link2 },
+    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
     { href: "/profile", label: "Profile & Plan", icon: User },
     { href: "/analytics", label: "Analytics", icon: BarChart3 },
     { href: "/dashboard/api", label: "API Keys", icon: KeyRound },
     { href: "/dashboard/purchase-history", label: "Purchase History", icon: Receipt },
+    { href: "/#pricing", label: "Pricing", icon: CreditCard },
     {
       href: "/data-export",
       label: "Download My Data",
@@ -133,7 +139,7 @@ export function UserAccountDropdown({ isAdmin }: UserAccountDropdownProps) {
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={prefersReducedMotion ? undefined : { opacity: 0, y: 6, scale: 0.97 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-            className="absolute right-0 mt-2 w-[264px] rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)]/96 backdrop-blur-xl shadow-[0_24px_60px_-20px_rgba(10,20,8,0.38)] overflow-hidden z-[65]"
+            className="absolute right-0 mt-2 w-[272px] rounded-3xl border border-[var(--ovs-line)] bg-[var(--ovs-card)]/96 backdrop-blur-xl shadow-[0_24px_60px_-20px_rgba(10,20,8,0.38)] overflow-hidden z-[80]"
           >
             <div className="px-4 py-3.5 border-b border-[var(--ovs-line)] space-y-1">
               <div className="flex items-center justify-between gap-2">

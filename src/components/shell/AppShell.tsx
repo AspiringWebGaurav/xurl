@@ -144,25 +144,26 @@ export function AppShell({
         {...navInteractionHandlers}
       >
         <div
-          className={`relative overflow-hidden pointer-events-auto w-full px-4 sm:px-6 lg:px-8 rounded-full border flex items-center justify-between gap-3 transition-[height,background-color,border-color,box-shadow] duration-300 ${
+          className={`relative pointer-events-auto w-full px-4 sm:px-6 lg:px-8 rounded-full border flex items-center justify-between gap-3 transition-[height,background-color,border-color,box-shadow] duration-300 ${
             navScrolled && !fitViewport
               ? "h-12 sm:h-[52px] border-[var(--ovs-line)] bg-[var(--ovs-paper)]/86 backdrop-blur-xl saturate-125 shadow-[0_0_0_1px_color-mix(in_srgb,var(--ovs-ink)_6%,transparent),0_12px_32px_-12px_rgba(10,20,8,0.32)]"
               : "h-13 sm:h-[58px] border-[var(--ovs-line)] bg-[var(--ovs-paper)]/80 backdrop-blur-xl shadow-[0_10px_36px_-20px_rgba(10,20,8,0.35)]"
           }`}
         >
           {!fitViewport ? (
-            <>
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 overflow-hidden rounded-full"
+            >
               <motion.div
-                aria-hidden="true"
                 className="xurl-nav-fill"
                 style={{ scaleX: scrollProgress }}
               />
               <motion.div
-                aria-hidden="true"
                 className="xurl-nav-rail"
                 style={{ scaleX: scrollProgress }}
               />
-            </>
+            </div>
           ) : null}
 
           <Link
