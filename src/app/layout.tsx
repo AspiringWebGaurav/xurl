@@ -46,6 +46,14 @@ export const metadata: Metadata = {
   description: seo.description,
   keywords: seo.keywords,
   authors: [{ name: seo.author }],
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icon", type: "image/png", sizes: "32x32" },
+    ],
+    shortcut: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    apple: [{ url: "/apple-icon", type: "image/png", sizes: "180x180" }],
+  },
   ...(gscVerification ? { verification: { google: gscVerification } } : {}),
   alternates: {
     types: {

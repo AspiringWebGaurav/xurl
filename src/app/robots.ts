@@ -26,7 +26,6 @@ export default function robots(): MetadataRoute.Robots {
     "/privacy",
     "/terms",
     "/login",
-    "/manifest.webmanifest",
     "/llms.txt",
     "/llms-full.txt",
   ];

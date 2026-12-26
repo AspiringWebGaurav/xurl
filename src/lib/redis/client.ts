@@ -42,7 +42,10 @@ class RedisClientWithCircuitBreaker {
 
             if (!globalThis.__redisLoggedInit) {
                 globalThis.__redisLoggedInit = true;
-                if (process.env.NODE_ENV === "production") {
+                if (
+                    process.env.NODE_ENV === "production" &&
+                    process.env.NEXT_PHASE !== "phase-production-build"
+                ) {
                     logger.info("redis_client", "Initialized Upstash Redis client.");
                 }
             }

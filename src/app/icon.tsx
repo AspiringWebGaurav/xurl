@@ -21,20 +21,21 @@ export default function Icon() {
           display: "flex",
           alignItems: "center",
           justifyContent: "center",
-          background: "transparent",
+          background: "#0e1a10",
+          borderRadius: 7,
         }}
       >
-        <svg width="32" height="32" viewBox={XURL_BRAND_VIEWBOX} fill="none">
+        <svg width="24" height="24" viewBox={XURL_BRAND_VIEWBOX} fill="none">
           {Array.from({ length: XURL_PETAL_COUNT }, (_, i) => (
             <path
               key={i}
               transform={`rotate(${i * 45} 16 16)`}
               d={XURL_PETAL_PATH}
-              fill="#3d6a12"
+              fill="#c4dc52"
               opacity={i % 2 ? 0.55 : 1}
             />
           ))}
-          <circle cx="16" cy="16" r={XURL_CENTER_RADIUS} fill="#3d6a12" />
+          <circle cx="16" cy="16" r={XURL_CENTER_RADIUS} fill="#c4dc52" />
         </svg>
       </div>
     ),
