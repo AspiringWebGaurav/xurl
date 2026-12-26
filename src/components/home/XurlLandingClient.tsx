@@ -8,6 +8,7 @@ import { HeroShortener } from "@/components/shortener/HeroShortener";
 import { HeroBackdrop } from "@/components/home/HeroBackdrop";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { checkIsAdminCached } from "@/lib/auth/admin-session-cache";
+import { APP_VERSION_TAG } from "@/lib/app-version";
 
 const XurlPricingSection = dynamic(
   () => import("@/components/ui/pricing").then((m) => m.XurlPricingSection),
@@ -245,7 +246,7 @@ export default function XurlLandingClient({
         ],
         city: "Edge",
         timeZone: "UTC",
-        note: "XURL v0.0.1 · GDPR, CCPA & DPDP compliant · Built for speed.",
+        note: `XURL ${APP_VERSION_TAG} · GDPR, CCPA & DPDP compliant · Built for speed.`,
       }}
       onBook={(from) => {
         if (from.startsWith("plan:")) {

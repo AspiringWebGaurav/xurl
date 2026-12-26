@@ -30,8 +30,32 @@ export const PlanOverrideSchema = z.object({
 
 export type PlanOverride = z.infer<typeof PlanOverrideSchema>;
 
+export const CustomPlanSchema = z.object({
+    id: z.string().min(2).max(40).regex(/^[a-z0-9-]+$/),
+    label: z.string().min(1).max(48),
+    description: z.string().max(160).default(""),
+    priceINR: z.number().min(0).max(100_000_000),
+    limit: z.number().min(1).max(500_000_000),
+    ttlMs: z
+        .number()
+        .refine((v) => v === 0 || v >= 60000, {
+            message: "ttlMs must be 0 (permanent) or at least 60000ms (1 minute)",
+        })
+        .default(0),
+    slugAllowed: z.boolean().default(true),
+    apiAccess: z.boolean().default(true),
+    apiQuotaTotal: z.number().min(0).max(1_000_000_000).default(10000),
+    badge: z.string().max(24).optional(),
+    isPopular: z.boolean().default(false),
+    isActive: z.boolean().default(true),
+    features: z.array(z.string().min(1).max(120)).max(8).optional(),
+});
+
+export type CustomPlan = z.infer<typeof CustomPlanSchema>;
+
 export const DynamicConfigSchema = z.object({
     plans: z.record(z.string(), PlanOverrideSchema).default({}),
+    customPlans: z.array(CustomPlanSchema).default([]),
     offers: z.array(GlobalOfferSchema).default([]),
 });
 

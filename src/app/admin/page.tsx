@@ -24,6 +24,11 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/providers/AuthProvider";
+import {
+  getAdminBadgeToneClass,
+  getAdminNavBadgeMeta,
+  useAdminPendingCounts,
+} from "@/components/admin/AdminShell";
 import { ActivityModal } from "@/components/admin/ActivityModal";
 import {
   ADMIN_BTN_SECONDARY,
@@ -68,6 +73,7 @@ function mapSeverity(type: string): ActivityEvent["severity"] {
 
 export default function AdminDashboardPage() {
   const { getIdToken } = useAuth();
+  const { counts: adminBadgeCounts } = useAdminPendingCounts();
   const [activity, setActivity] = React.useState<ActivityItem[]>([]);
   const [summary, setSummary] = React.useState<ActivitySummary | null>(null);
   const [loading, setLoading] = React.useState(true);
@@ -532,10 +538,24 @@ export default function AdminDashboardPage() {
               <Link
                 key={a.href}
                 href={a.href}
-                className="flex items-center gap-2.5 rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/60 px-3.5 py-2.5 text-xs font-semibold text-[var(--ovs-ink)] hover:border-[var(--ovs-accent)]/40 hover:bg-[var(--ovs-accent)]/10 transition-colors"
+                className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/60 px-3.5 py-2.5 text-xs font-semibold text-[var(--ovs-ink)] hover:border-[var(--ovs-accent)]/40 hover:bg-[var(--ovs-accent)]/10 transition-colors"
               >
-                <Icon className="w-4 h-4 text-[var(--ovs-accent)] shrink-0" />
-                <span className="truncate">{a.label}</span>
+                <span className="flex items-center gap-2.5 min-w-0">
+                  <Icon className="w-4 h-4 text-[var(--ovs-accent)] shrink-0" />
+                  <span className="truncate">{a.label}</span>
+                </span>
+                {(() => {
+                  const badge = getAdminNavBadgeMeta(a.href, adminBadgeCounts);
+                  if (!badge) return null;
+                  return (
+                    <span
+                      aria-label={`${badge.count} items`}
+                      className={`inline-flex min-w-[20px] h-5 items-center justify-center rounded-full border px-1.5 text-[10.5px] font-bold tabular-nums shrink-0 ${getAdminBadgeToneClass(badge.tone)}`}
+                    >
+                      {badge.label}
+                    </span>
+                  );
+                })()}
               </Link>
             );
           })}

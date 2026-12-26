@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { logger } from "@/lib/utils/logger";
+import { verifyTurnstileToken } from "@/lib/security/turnstile";
 
 // ─── Rate Limiter Configuration ─────────────────────────────────────────────
 const rateLimitMap = new Map<string, { count: number; windowStart: number }>();
@@ -116,6 +117,33 @@ export async function POST(request: NextRequest) {
         const notes = typeof body.notes === "string" 
             ? body.notes.trim().slice(0, 1500) 
             : "";
+
+        // 4b. Cloudflare Turnstile verification (after cheap input checks to avoid wasted siteverify calls)
+        const hostnameHint =
+            request.headers.get("x-forwarded-host") ||
+            request.headers.get("host") ||
+            request.nextUrl.hostname;
+        const turnstileCheck = await verifyTurnstileToken(
+            body.turnstileToken,
+            ip,
+            hostnameHint
+        );
+        if (!turnstileCheck.success) {
+            logger.warn("custom_pricing_turnstile_failed", turnstileCheck.error || "Turnstile failed", {
+                ip,
+                code: turnstileCheck.code,
+                email: rawEmail,
+            });
+            return NextResponse.json(
+                {
+                    code: turnstileCheck.code || "TURNSTILE_FAILED",
+                    message:
+                        turnstileCheck.error ||
+                        "Cloudflare security check failed or expired. Please retry.",
+                },
+                { status: turnstileCheck.code === "TURNSTILE_MISSING" ? 400 : 403 }
+            );
+        }
 
         const now = Date.now();
 

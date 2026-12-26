@@ -26,9 +26,25 @@
 import * as React from "react"
 import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
+import { AnimatePresence, motion } from "framer-motion"
 import { startPerfEngine } from "@/lib/perf-engine"
 import { useTheme } from "@/components/providers/ThemeProvider"
 import { BrandMark as CanonicalBrandMark } from "@/components/ui/BrandMark"
+import { Button as MovingBorderButton } from "@/components/ui/moving-border"
+import { useScrollNavbar, type TrackedSectionItem } from "@/components/motion/useScrollNavbar"
+import { requestProgrammaticScroll } from "@/lib/scroll-choreography"
+
+const LANDING_TRACKED_SECTIONS: TrackedSectionItem[] = [
+  { id: "top", label: "Intro" },
+  { id: "about", label: "About" },
+  { id: "services", label: "Platform" },
+  { id: "work", label: "Work" },
+  { id: "process", label: "How it works" },
+  { id: "quotes", label: "Voices" },
+  { id: "pricing", label: "Pricing" },
+  { id: "faq", label: "FAQ" },
+  { id: "contact", label: "Contact" },
+]
 
 if (typeof window !== "undefined") {
   gsap.registerPlugin(ScrollTrigger)
@@ -1592,6 +1608,21 @@ export default function OverstoryStudioLanding({
   const heroIn = React.useRef(null as null | (() => void))
   const heroReady = React.useRef(false)
   const gust = React.useRef(null as null | ((x: number) => void))
+  const {
+    activeProgress: scrollProgress,
+    prefersReducedMotion: scrollReduced,
+    isScrolled: navScrolled,
+    isAutoHidden: navAutoHidden,
+    activeSectionId: navActiveSectionId,
+    activeSectionLabel: navSectionLabel,
+    showTopHint: navShowTopHint,
+    setPctEl: setNavPctEl,
+    interactionHandlers: navInteractionHandlers,
+  } = useScrollNavbar({
+    sections: LANDING_TRACKED_SECTIONS,
+    defaultLabel: "Intro",
+    isMenuOpen: menu,
+  })
 
   React.useEffect(() => {
     const mq = window.matchMedia("(prefers-reduced-motion: reduce)")
@@ -1632,28 +1663,40 @@ export default function OverstoryStudioLanding({
 
   const getNavOffset = React.useCallback((section?: string) => {
     if (typeof window === "undefined") return 88
-    if (section === "pricing") return 44
+    if (section === "pricing") return 18
     return window.innerWidth >= 1024 ? 88 : 72
   }, [])
 
   const scrollToSection = React.useCallback((section: string, plan: string | null = null, behaviorOverride?: ScrollBehavior) => {
-    const el =
-      root.current?.querySelector<HTMLElement>('[data-sec="' + section + '"]') ||
-      document.getElementById(section)
+    const isPricing = section === "pricing"
+    const el = isPricing
+      ? document.querySelector<HTMLElement>("[data-pricing-anchor]") ||
+        root.current?.querySelector<HTMLElement>('[data-sec="pricing"]') ||
+        document.getElementById("pricing")
+      : root.current?.querySelector<HTMLElement>('[data-sec="' + section + '"]') ||
+        document.getElementById(section)
     if (!el) return false
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
-    const behavior: ScrollBehavior = behaviorOverride || (reduced ? "auto" : "smooth")
-    if (section === "pricing") {
-      root.current?.setAttribute("data-navhide", "")
-    } else {
-      root.current?.removeAttribute("data-navhide")
-    }
-    ScrollTrigger.refresh()
     const offset = getNavOffset(section)
-    const targetTop = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - offset))
-    window.scrollTo({ top: targetTop, left: 0, behavior })
     setActive(section)
-    window.dispatchEvent(new CustomEvent("xurl:section-arrival", { detail: { section, plan } }))
+    if (behaviorOverride === "auto" || reduced) {
+      ScrollTrigger.refresh()
+      const targetTop = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - offset))
+      window.scrollTo({ top: targetTop, left: 0, behavior: "auto" })
+      if (isPricing) {
+        window.dispatchEvent(new CustomEvent("xurl:nav-transit", { detail: { active: false, targetId: null, hideNav: true } }))
+      }
+      window.dispatchEvent(new CustomEvent("xurl:section-arrival", { detail: { section, plan } }))
+      return true
+    }
+    requestProgrammaticScroll({
+      targetId: section,
+      targetSelector: isPricing ? "[data-pricing-anchor]" : null,
+      offsetPx: offset,
+      mode: "transit",
+      hideNavOnArrive: isPricing,
+      plan,
+    })
     return true
   }, [getNavOffset])
 
@@ -1665,11 +1708,6 @@ export default function OverstoryStudioLanding({
     e?.preventDefault()
     setMenu(false)
     clearSettleTimers()
-    if (target.section === "pricing") {
-      root.current?.setAttribute("data-navhide", "")
-    } else {
-      root.current?.removeAttribute("data-navhide")
-    }
     if (typeof window !== "undefined") {
       const nextHash = "#" + target.raw
       if (window.location.hash !== nextHash) {
@@ -1677,23 +1715,7 @@ export default function OverstoryStudioLanding({
       }
     }
     scrollToSection(target.section, target.plan)
-    // Settle pass after smooth scroll finishes in case dynamic sections/fonts adjust height
-    const alignIfDrifted = () => {
-      const node = root.current?.querySelector<HTMLElement>('[data-sec="' + target.section + '"]') || document.getElementById(target.section)
-      if (!node) return
-      const offset = getNavOffset(target.section)
-      const drift = node.getBoundingClientRect().top - offset
-      if (Math.abs(drift) > 12) {
-        ScrollTrigger.refresh()
-        const exactTop = Math.max(0, Math.round(node.getBoundingClientRect().top + window.scrollY - offset))
-        window.scrollTo({ top: exactTop, left: 0, behavior: "smooth" })
-      }
-    }
-    settleTimersRef.current = [
-      window.setTimeout(alignIfDrifted, 750),
-      window.setTimeout(alignIfDrifted, 1150),
-    ]
-  }, [parseHashTarget, scrollToSection, clearSettleTimers, getNavOffset])
+  }, [parseHashTarget, scrollToSection, clearSettleTimers])
 
   // Auto-scroll to #section (including /#pricing and /#pricing?plan=...) on arrival & hashchange
   React.useEffect(() => {
@@ -1707,23 +1729,42 @@ export default function OverstoryStudioLanding({
     const alignToHash = (behavior: ScrollBehavior) => {
       const target = parseHashTarget(window.location.hash)
       if (!target) return
-      const el =
-        root.current?.querySelector<HTMLElement>('[data-sec="' + target.section + '"]') ||
-        document.getElementById(target.section)
+      const isPricing = target.section === "pricing"
+      const el = isPricing
+        ? document.querySelector<HTMLElement>("[data-pricing-anchor]") ||
+          root.current?.querySelector<HTMLElement>('[data-sec="pricing"]') ||
+          document.getElementById("pricing")
+        : root.current?.querySelector<HTMLElement>('[data-sec="' + target.section + '"]') ||
+          document.getElementById(target.section)
       if (!el) return
-      if (target.section === "pricing") {
-        root.current?.setAttribute("data-navhide", "")
-      }
       ScrollTrigger.refresh()
       const offset = getNavOffset(target.section)
-      const exactTop = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - offset))
-      window.scrollTo({ top: exactTop, left: 0, behavior })
       setActive(target.section)
-      window.dispatchEvent(
-        new CustomEvent("xurl:section-arrival", {
-          detail: { section: target.section, plan: target.plan },
-        })
-      )
+      if (behavior === "auto") {
+        const exactTop = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - offset))
+        window.scrollTo({ top: exactTop, left: 0, behavior: "instant" as ScrollBehavior })
+        if (isPricing) {
+          window.dispatchEvent(
+            new CustomEvent("xurl:nav-transit", {
+              detail: { active: false, targetId: null, hideNav: true },
+            })
+          )
+        }
+        window.dispatchEvent(
+          new CustomEvent("xurl:section-arrival", {
+            detail: { section: target.section, plan: target.plan },
+          })
+        )
+        return
+      }
+      requestProgrammaticScroll({
+        targetId: target.section,
+        targetSelector: isPricing ? "[data-pricing-anchor]" : null,
+        offsetPx: offset,
+        mode: "transit",
+        hideNavOnArrive: isPricing,
+        plan: target.plan,
+      })
     }
 
     const runArrival = () => {
@@ -1743,14 +1784,25 @@ export default function OverstoryStudioLanding({
       })
       const snapIfDrifted = () => {
         if (cancelled || interacted) return
-        const el =
-          root.current?.querySelector<HTMLElement>('[data-sec="' + target.section + '"]') ||
-          document.getElementById(target.section)
+        const isPricing = target.section === "pricing"
+        const el = isPricing
+          ? document.querySelector<HTMLElement>("[data-pricing-anchor]") ||
+            root.current?.querySelector<HTMLElement>('[data-sec="pricing"]') ||
+            document.getElementById("pricing")
+          : root.current?.querySelector<HTMLElement>('[data-sec="' + target.section + '"]') ||
+            document.getElementById(target.section)
         const offset = getNavOffset(target.section)
-        if (el && Math.abs(el.getBoundingClientRect().top - offset) > 16) {
+        if (el && Math.abs(el.getBoundingClientRect().top - offset) > 12) {
           ScrollTrigger.refresh()
           const exactTop = Math.max(0, Math.round(el.getBoundingClientRect().top + window.scrollY - offset))
-          window.scrollTo({ top: exactTop, left: 0, behavior: "smooth" })
+          window.scrollTo({ top: exactTop, left: 0, behavior: "instant" as ScrollBehavior })
+          if (isPricing) {
+            window.dispatchEvent(
+              new CustomEvent("xurl:nav-transit", {
+                detail: { active: false, targetId: null, hideNav: true },
+              })
+            )
+          }
         }
       }
       timers.push(
@@ -1794,58 +1846,13 @@ export default function OverstoryStudioLanding({
     } else go("#contact")(e)
   }
 
-  // nav: solid once you leave the top; inside #pricing it dynamically tucks into a compact low-profile state
-  // while scrolling down/resting and blooms back to full clarity whenever the user scrolls up or hovers it
+  // nav: sync data-solid for glassfrost styling
   React.useEffect(() => {
     const r = root.current
     if (!r) return
-    let raf = 0
-    let lastY = window.scrollY
-    const onScroll = () => {
-      cancelAnimationFrame(raf)
-      raf = requestAnimationFrame(() => {
-        const y = window.scrollY
-        const delta = y - lastY
-        lastY = y
-        const top = r.getBoundingClientRect().top + y
-        r.toggleAttribute("data-solid", y > top + 40)
-        if (y <= top + 40) setActive("top")
-
-        const pricingEl =
-          r.querySelector<HTMLElement>('[data-sec="pricing"]') ||
-          document.getElementById("pricing")
-        if (pricingEl && !r.hasAttribute("data-menu")) {
-          const rect = pricingEl.getBoundingClientRect()
-          const inPricingFocus = rect.top <= 120 && rect.bottom >= 260
-          if (!inPricingFocus) {
-            r.removeAttribute("data-navhide")
-          } else if (delta < -6) {
-            // Scrolling up inside pricing dynamically reveals full navbar
-            r.removeAttribute("data-navhide")
-          } else if (delta > 4 || rect.top <= 60) {
-            // Resting at top of pricing or scrolling down dynamically compacts it
-            r.setAttribute("data-navhide", "")
-          }
-        } else {
-          r.removeAttribute("data-navhide")
-        }
-      })
-    }
-    window.addEventListener("scroll", onScroll, { passive: true })
-    onScroll()
-    const io = new IntersectionObserver(
-      (es) => {
-        for (const e of es) if (e.isIntersecting) setActive((e.target as HTMLElement).dataset.sec || "")
-      },
-      { rootMargin: "-20% 0px -60% 0px" },
-    )
-    r.querySelectorAll("[data-sec]").forEach((s) => io.observe(s))
-    return () => {
-      window.removeEventListener("scroll", onScroll)
-      cancelAnimationFrame(raf)
-      io.disconnect()
-    }
-  }, [])
+    r.toggleAttribute("data-solid", navScrolled)
+    r.removeAttribute("data-navhide")
+  }, [navScrolled])
 
   /* -------------------------------- algorithmic scroll persistence engine */
   useIso(() => {
@@ -2533,11 +2540,35 @@ export default function OverstoryStudioLanding({
       </a>
 
       {/* ---------------------------------------------------------- nav */}
-      <header className="ovs-nav">
+      <header
+        data-xurl-nav=""
+        className={[
+          "ovs-nav",
+          navScrolled ? "is-scrolled" : "",
+          navAutoHidden ? "is-auto-hidden" : "",
+        ]
+          .filter(Boolean)
+          .join(" ")}
+        {...navInteractionHandlers}
+      >
         <div className="ovs-nav-in">
+          {/* Layer 1: Smooth translucent Overstory scroll fill */}
+          <motion.div
+            aria-hidden="true"
+            className="xurl-nav-fill"
+            style={{ scaleX: scrollProgress }}
+          />
+          {/* Layer 2: Crisp 2px progress rail along bottom edge */}
+          <motion.div
+            aria-hidden="true"
+            className="xurl-nav-rail"
+            style={{ scaleX: scrollProgress }}
+          />
+
           <a
             className="ovs-brand"
             href="#top"
+            aria-label={navShowTopHint ? `${brand}, back to the top` : brand}
             onClick={(e) => {
               e.preventDefault()
               setMenu(false)
@@ -2546,12 +2577,69 @@ export default function OverstoryStudioLanding({
               if (typeof window !== "undefined" && window.location.hash) {
                 window.history.replaceState(null, "", window.location.pathname + window.location.search)
               }
-              window.scrollTo({ top: 0, left: 0, behavior: still ? "auto" : "smooth" })
+              requestProgrammaticScroll({
+                mode: "ascend",
+                targetTop: 0,
+                label: "TOP",
+              })
             }}
           >
-            <BrandMark />
-            <span>{brand}</span>
-            {versionBadge ? (
+            <AnimatePresence mode="wait" initial={false}>
+              {navShowTopHint ? (
+                <motion.span
+                  key="ovs-top-arrow"
+                  className="xurl-nav-mark-hint"
+                  aria-hidden="true"
+                  initial={scrollReduced ? { opacity: 1 } : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={scrollReduced ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <svg viewBox="0 0 20 20">
+                    <path d="M4 13 10 7l6 6" />
+                  </svg>
+                </motion.span>
+              ) : (
+                <motion.span
+                  key="ovs-brand-mark"
+                  style={{ display: "inline-flex", alignItems: "center" }}
+                  initial={scrollReduced ? { opacity: 1 } : { opacity: 0, scale: 0.88 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={scrollReduced ? { opacity: 0 } : { opacity: 0, scale: 0.88 }}
+                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <BrandMark />
+                </motion.span>
+              )}
+            </AnimatePresence>
+            <span style={{ display: "inline-flex", alignItems: "center", overflow: "hidden" }}>
+              <AnimatePresence mode="wait" initial={false}>
+                {navShowTopHint ? (
+                  <motion.span
+                    key="ovs-top-hint"
+                    className="xurl-nav-top-hint"
+                    initial={scrollReduced ? { opacity: 1 } : { opacity: 0, y: 7 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={scrollReduced ? { opacity: 0 } : { opacity: 0, y: -7 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    Back to top
+                  </motion.span>
+                ) : (
+                  <motion.span
+                    key="ovs-brand-name"
+                    style={{ whiteSpace: "nowrap" }}
+                    initial={scrollReduced ? { opacity: 1 } : { opacity: 0, y: 7 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={scrollReduced ? { opacity: 0 } : { opacity: 0, y: -7 }}
+                    transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    {brand}
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </span>
+            {versionBadge && !navShowTopHint ? (
               <span style={{ fontSize: 10, fontFamily: "monospace", padding: "2px 7px", borderRadius: 999, border: "1px solid currentColor", opacity: 0.72 }}>
                 {versionBadge}
               </span>
@@ -2561,30 +2649,22 @@ export default function OverstoryStudioLanding({
             {links.map((l) => {
               const target = parseHashTarget(l.href)
               const isAdminLink = l.href === "/admin"
-              return (
-                <a
-                  key={l.label}
-                  href={l.href || "#"}
-                  onClick={go(l.href)}
-                  data-on={target && active === target.section ? "" : undefined}
-                  style={
-                    isAdminLink
-                      ? {
-                          display: "inline-flex",
-                          alignItems: "center",
-                          gap: 6,
-                          padding: "6px 13px",
-                          borderRadius: 999,
-                          border: "1px solid color-mix(in srgb, var(--ovs-accent) 42%, transparent)",
-                          background: "color-mix(in srgb, var(--ovs-accent) 13%, transparent)",
-                          color: "var(--ovs-accent)",
-                          fontWeight: 600,
-                          whiteSpace: "nowrap",
-                        }
-                      : undefined
-                  }
-                >
-                  {isAdminLink ? (
+              const isActive = Boolean(target && (navActiveSectionId || active) === target.section)
+              if (isAdminLink) {
+                return (
+                  <MovingBorderButton
+                    key={l.label}
+                    as="a"
+                    href={l.href || "/admin"}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    borderRadius="999px"
+                    duration={10400}
+                    containerClassName="ovs-admin-moving h-[36px] shrink-0 transition-transform duration-200 hover:scale-[1.03] active:scale-[0.98]"
+                    className="gap-1.5 px-3.5 py-0 text-[13.5px] font-semibold bg-[color-mix(in_srgb,var(--ovs-paper)_90%,var(--ovs-accent)_10%)] dark:bg-[color-mix(in_srgb,var(--ovs-forest)_88%,var(--ovs-soft)_12%)] text-[var(--ovs-accent)] dark:text-[var(--ovs-soft)] border-[color-mix(in_srgb,var(--ovs-accent)_28%,transparent)] dark:border-[color-mix(in_srgb,var(--ovs-soft)_32%,transparent)] shadow-[0_6px_18px_-10px_color-mix(in_srgb,var(--ovs-accent)_45%,transparent)]"
+                    borderClassName="h-14 w-14 bg-[radial-gradient(var(--ovs-accent)_32%,var(--ovs-soft)_52%,transparent_72%)] dark:bg-[radial-gradient(var(--ovs-soft)_38%,#86efac_58%,transparent_76%)] opacity-100"
+                    style={{ borderRadius: "999px", padding: "1.5px", opacity: 1 }}
+                  >
                     <svg
                       width="14"
                       height="14"
@@ -2599,12 +2679,54 @@ export default function OverstoryStudioLanding({
                     >
                       <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
                     </svg>
+                    <span>{l.label}</span>
+                  </MovingBorderButton>
+                )
+              }
+              return (
+                <a
+                  key={l.label}
+                  href={l.href || "#"}
+                  onClick={go(l.href)}
+                  data-on={isActive ? "" : undefined}
+                  aria-current={isActive ? "location" : undefined}
+                >
+                  {isActive ? (
+                    <motion.span
+                      layoutId="ovs-nav-active-pill"
+                      aria-hidden="true"
+                      className="ovs-active-pill"
+                      transition={
+                        scrollReduced
+                          ? { duration: 0 }
+                          : { type: "spring", stiffness: 380, damping: 30 }
+                      }
+                    />
                   ) : null}
-                  {l.label}
+                  <span style={{ position: "relative", zIndex: 1 }}>{l.label}</span>
                 </a>
               )
             })}
           </nav>
+          <AnimatePresence>
+            {navScrolled ? (
+              <motion.div
+                key="ovs-progress-chip"
+                initial={scrollReduced ? { opacity: 1 } : { opacity: 0, scale: 0.92 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={scrollReduced ? { opacity: 0 } : { opacity: 0, scale: 0.92 }}
+                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                className="xurl-nav-progress-chip hidden sm:inline-flex"
+                aria-hidden="true"
+              >
+                <span className="xurl-nav-progress-dot" />
+                <span className="xurl-nav-progress-section">{navSectionLabel}</span>
+                <span className="xurl-nav-progress-pct" ref={setNavPctEl}>
+                  0%
+                </span>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
           <div className="ovs-nav-end">
             {themeToggle ? (
               <button
@@ -2648,6 +2770,8 @@ export default function OverstoryStudioLanding({
             <a
               key={l.label}
               href={l.href || "#"}
+              target={isAdminLink ? "_blank" : undefined}
+              rel={isAdminLink ? "noopener noreferrer" : undefined}
               onClick={go(l.href)}
               style={
                 isAdminLink
@@ -3300,15 +3424,16 @@ const OVS_CSS = `
 .ovs-wrap{width:100%;max-width:1240px;margin:0 auto;padding:0 max(clamp(20px,4vw,48px),env(safe-area-inset-right)) 0 max(clamp(20px,4vw,48px),env(safe-area-inset-left))}
 
 /* nav */
-.ovs-nav{position:fixed;top:var(--xurl-offer-bar-h,0px);left:0;right:0;z-index:60;height:84px;display:flex;align-items:center;padding:env(safe-area-inset-top) max(clamp(12px,2.4vw,28px),env(safe-area-inset-right)) 0 max(clamp(12px,2.4vw,28px),env(safe-area-inset-left));pointer-events:none;transform:translate3d(0,0,0) scale(1);transform-origin:top center;opacity:1;transition:top .24s cubic-bezier(.22,1,.36,1),transform .42s cubic-bezier(.16,1,.3,1),opacity .32s ease;backface-visibility:hidden}
-.ovs-root[data-navhide] .ovs-nav{transform:translate3d(0,-10px,0) scale(.92);opacity:.42}
-.ovs-root[data-navhide] .ovs-nav:hover,.ovs-root[data-navhide] .ovs-nav:focus-within{transform:translate3d(0,0,0) scale(1);opacity:1}
-.ovs-root[data-navhide] .ovs-nav-in{pointer-events:auto;box-shadow:0 6px 24px -14px rgba(10,20,8,.2)}
-.ovs-root[data-navhide] .ovs-nav:hover .ovs-nav-in,.ovs-root[data-navhide] .ovs-nav:focus-within .ovs-nav-in{box-shadow:0 12px 42px -18px rgba(10,20,8,.36)}
+.ovs-nav{position:fixed;top:var(--xurl-offer-bar-h,0px);left:0;right:0;z-index:60;height:84px;display:flex;align-items:center;padding:env(safe-area-inset-top) max(clamp(12px,2.4vw,28px),env(safe-area-inset-right)) 0 max(clamp(12px,2.4vw,28px),env(safe-area-inset-left));pointer-events:none;transform:translate3d(0,0,0) scale(1);transform-origin:top center;opacity:1;transition:top .24s cubic-bezier(.22,1,.36,1),transform .36s cubic-bezier(.22,1,.36,1),opacity .28s ease;will-change:transform,opacity;backface-visibility:hidden}
+.ovs-nav.is-auto-hidden{transform:translate3d(0,calc(-100% - 24px),0);opacity:0}
+.ovs-nav.is-auto-hidden .ovs-nav-in{pointer-events:none}
 .ovs-pricing{padding-top:clamp(56px,8vh,84px);padding-bottom:clamp(56px,8vh,96px)}
-.ovs-nav-in{pointer-events:auto;width:100%;max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:20px;height:60px;padding:0 10px 0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.3);backdrop-filter:blur(16px) saturate(1.3);-webkit-backdrop-filter:blur(16px) saturate(1.3);transition:background .5s,border-color .5s,box-shadow .5s;color:var(--ovs-hero-ink);transform:translateZ(0);backface-visibility:hidden}
-.ovs-root[data-scheme="dark"] .ovs-nav-in{background:rgba(8,14,30,.34);border-color:rgba(255,255,255,.12)}
-.ovs-root[data-solid] .ovs-nav-in{background:color-mix(in oklab,var(--ovs-paper) 72%,transparent);border-color:var(--ovs-line);box-shadow:0 10px 40px -18px rgba(10,20,8,.35);backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);color:var(--ovs-ink)}
+.ovs-nav-in{position:relative;overflow:hidden;pointer-events:auto;width:100%;max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:14px;height:62px;padding:0 10px 0 18px;border-radius:999px;border:1px solid rgba(255,255,255,.5);background:rgba(255,255,255,.34);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);transition:height .28s cubic-bezier(.22,1,.36,1),padding .28s cubic-bezier(.22,1,.36,1),background .35s ease,border-color .35s ease,box-shadow .35s ease;color:var(--ovs-hero-ink);transform:translateZ(0);contain:layout style;backface-visibility:hidden}
+.ovs-nav.is-scrolled .ovs-nav-in{height:54px;padding:0 8px 0 15px}
+.ovs-nav-in > :not(.xurl-nav-fill):not(.xurl-nav-rail){position:relative;z-index:2}
+.ovs-root[data-scheme="dark"] .ovs-nav-in{background:rgba(11,17,14,.58);border-color:rgba(255,255,255,.14)}
+.ovs-root[data-solid] .ovs-nav-in{background:color-mix(in oklab,var(--ovs-paper) 86%,transparent);border-color:var(--ovs-line);box-shadow:0 0 0 1px color-mix(in srgb,var(--ovs-ink) 6%,transparent),0 12px 32px -12px rgba(10,20,8,.28);backdrop-filter:blur(18px) saturate(1.35);-webkit-backdrop-filter:blur(18px) saturate(1.35);color:var(--ovs-ink)}
+.ovs-root[data-scheme="dark"][data-solid] .ovs-nav-in{background:rgba(11,17,14,.88);border-color:rgba(237,241,230,.16)}
 .ovs-root[data-photo]:not([data-solid]):not([data-menu]) .ovs-nav-in{background:transparent;border-color:transparent;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;color:#f6f8f0;text-shadow:0 1px 14px rgba(0,0,0,.35)}
 .ovs-root[data-photo]:not([data-solid]):not([data-menu]) .ovs-brandmark{color:#f6f8f0}
 .ovs-root[data-photo]:not([data-solid]):not([data-menu]) .ovs-brand{padding:7px 13px 7px 10px;border-radius:999px;background:rgba(14,22,10,.28);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
@@ -3323,8 +3448,10 @@ const OVS_CSS = `
 .ovs-links{display:flex;gap:4px;margin:0 auto;padding:4px;border-radius:999px}
 .ovs-links a{position:relative;padding:8px 14px;border-radius:999px;font-size:14.5px;font-weight:500;opacity:.78;transition:opacity .25s ease,background .35s cubic-bezier(.22,1,.36,1),box-shadow .35s cubic-bezier(.22,1,.36,1)}
 @media (hover:hover) and (pointer:fine){.ovs-links a:hover{opacity:1}}
-.ovs-links a[data-on]{opacity:1;background:color-mix(in oklab,var(--ovs-accent) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--ovs-accent) 32%,transparent)}
-.ovs-root[data-scheme="dark"] .ovs-links a[data-on]{background:color-mix(in oklab,var(--ovs-soft) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--ovs-soft) 36%,transparent)}
+.ovs-links a[data-on]{opacity:1;color:var(--ovs-ink)}
+.ovs-active-pill{position:absolute;inset:0;z-index:0;border-radius:999px;background:color-mix(in oklab,var(--ovs-accent) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--ovs-accent) 32%,transparent)}
+.ovs-root[data-scheme="dark"] .ovs-links a[data-on]{color:var(--ovs-ink)}
+.ovs-root[data-scheme="dark"] .ovs-active-pill{background:color-mix(in oklab,var(--ovs-soft) 18%,transparent);box-shadow:inset 0 0 0 1px color-mix(in oklab,var(--ovs-soft) 36%,transparent)}
 .ovs-nav-end{display:flex;align-items:center;gap:8px}
 .ovs-icon-btn{width:44px;height:44px;min-width:44px;min-height:44px;border-radius:999px;display:grid;place-items:center;transition:background .3s}
 @media (hover:hover) and (pointer:fine){.ovs-icon-btn:hover{background:color-mix(in oklab,currentColor 10%,transparent)}}

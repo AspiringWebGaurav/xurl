@@ -22,6 +22,7 @@ import {
 } from "lucide-react";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { BrandLoader } from "@/components/ui/BrandLoader";
+import { APP_VERSION_TAG } from "@/lib/app-version";
 
 export interface SignInPageProps {
   onGoogleSignIn: () => Promise<void> | void;
@@ -633,7 +634,7 @@ export function SignInPage({
         {/* Bottom — Single set of links, opening in a new tab */}
         <footer className="shrink-0 flex flex-wrap items-center justify-center md:justify-between gap-x-4 gap-y-1.5 pt-2.5 mt-1 md:pt-4 md:mt-2 border-t border-[var(--ovs-line)] text-[12px] sm:text-[12.5px] text-[var(--ovs-ink2)]">
           <span className="hidden lg:inline font-mono text-[11px] opacity-75">
-            XURL v0.0.1
+            XURL {APP_VERSION_TAG}
           </span>
           <nav
             aria-label="Footer links"

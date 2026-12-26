@@ -11,22 +11,37 @@ import {
 import {
   ArrowDownRight,
   ArrowRight,
+  AlertCircle,
   Check,
   CheckCircle2,
   Clock,
   CreditCard,
   Mail,
+  RotateCcw,
   Send,
   ShieldCheck,
   Sparkles,
+  X,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { BorderBeam } from "@/components/ui/border-beam";
 import { BrandLoader } from "@/components/ui/BrandLoader";
+import { TurnstileWidget } from "@/components/security/TurnstileWidget";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { fetchWithTimeout } from "@/lib/utils/fetchWithTimeout";
 import { fireConfettiBurst } from "@/lib/utils/confetti";
+
+type ProposalFieldErrors = Partial<{
+  email: string;
+  company: string;
+  links: string;
+  apiCalls: string;
+  proposedPrice: string;
+  notes: string;
+}>;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export interface CustomPricingSectionProps {
   currency: "INR" | "USD";
@@ -124,8 +139,14 @@ export function CustomPricingSection({
   const [proposedPrice, setProposedPrice] = React.useState<string>("1499");
   const [notes, setNotes] = React.useState("");
   const [activePreset, setActivePreset] = React.useState<string | null>("scale");
+  const [fieldErrors, setFieldErrors] = React.useState<ProposalFieldErrors>({});
+  const [shakeCount, setShakeCount] = React.useState(0);
+  const [showTurnstile, setShowTurnstile] = React.useState(false);
+  const [turnstileResetSignal, setTurnstileResetSignal] = React.useState(0);
+  const [turnstileError, setTurnstileError] = React.useState<string | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
   const [submitted, setSubmitted] = React.useState(false);
+  const [submitError, setSubmitError] = React.useState<string | null>(null);
   const [lastSubmitted, setLastSubmitted] = React.useState<{
     email: string;
     links: number;
@@ -207,10 +228,21 @@ export function CustomPricingSection({
     setLinks(String(preset.links));
     setApiCalls(String(preset.apiCalls));
     setProposedPrice(String(preset.price));
+    setFieldErrors((prev) => ({
+      ...prev,
+      links: undefined,
+      apiCalls: undefined,
+      proposedPrice: undefined,
+    }));
+    setSubmitError(null);
+  };
+
+  const clearFieldError = (field: keyof ProposalFieldErrors) => {
+    setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    if (submitError) setSubmitError(null);
   };
 
   const numericLinks = Math.max(0, parseInt(links, 10) || 0);
-  const numericApiCalls = Math.max(0, parseInt(apiCalls, 10) || 0);
   const numericPrice = Math.max(0, parseInt(proposedPrice, 10) || 0);
 
   const costPer1k =
@@ -234,91 +266,200 @@ export function CustomPricingSection({
     });
   };
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const validateForm = React.useCallback((): {
+    valid: boolean;
+    errors: ProposalFieldErrors;
+    emailToUse: string;
+    parsedLinks: number;
+    parsedApi: number;
+    parsedPrice: number;
+  } => {
+    const errors: ProposalFieldErrors = {};
+    const emailToUse = (email.trim() || user?.email || "").toLowerCase();
+    const parsedLinks = Math.round(Number(links));
+    const parsedApi = apiCalls.trim() === "" ? 0 : Math.round(Number(apiCalls));
+    const parsedPrice = Math.round(Number(proposedPrice));
+
+    if (!emailToUse) {
+      errors.email = "Email address is required.";
+    } else if (!EMAIL_PATTERN.test(emailToUse) || emailToUse.length > 254) {
+      errors.email = "Enter a valid email address (e.g. you@company.com).";
+    }
+
+    if (company.trim().length > 100) {
+      errors.company = "Keep company name under 100 characters.";
+    }
+
+    if (!Number.isFinite(parsedLinks) || parsedLinks < 1) {
+      errors.links = "Enter at least 1 permanent link.";
+    } else if (parsedLinks > 500_000_000) {
+      errors.links = "Maximum is 500,000,000 links.";
+    }
+
+    if (!Number.isFinite(parsedApi) || parsedApi < 0) {
+      errors.apiCalls = "API calls cannot be negative.";
+    } else if (parsedApi > 1_000_000_000) {
+      errors.apiCalls = "Maximum is 1,000,000,000 API calls.";
+    }
+
+    if (!Number.isFinite(parsedPrice) || parsedPrice < 1) {
+      errors.proposedPrice = "Enter a budget of at least ₹1/mo.";
+    } else if (parsedPrice > 100_000_000) {
+      errors.proposedPrice = "Maximum budget is ₹10,00,00,000/mo.";
+    }
+
+    if (notes.trim().length > 1500) {
+      errors.notes = "Keep notes under 1,500 characters.";
+    }
+
+    return {
+      valid: Object.keys(errors).length === 0,
+      errors,
+      emailToUse,
+      parsedLinks,
+      parsedApi,
+      parsedPrice,
+    };
+  }, [email, user?.email, company, links, apiCalls, proposedPrice, notes]);
+
+  const sendProposalPayload = React.useCallback(
+    async (turnstileToken: string) => {
+      const check = validateForm();
+      if (!check.valid) {
+        setFieldErrors(check.errors);
+        setShowTurnstile(false);
+        setShakeCount((c) => c + 1);
+        return;
+      }
+
+      setSubmitting(true);
+      setSubmitError(null);
+      setTurnstileError(null);
+
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (user) {
+          const token = await getIdToken();
+          if (token) headers.Authorization = `Bearer ${token}`;
+        }
+
+        const res = await fetchWithTimeout("/api/custom-pricing-request", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            email: check.emailToUse,
+            companyName: company.trim() || null,
+            linksNeeded: check.parsedLinks,
+            apiQuotaNeeded: check.parsedApi || 10_000,
+            proposedPriceINR: check.parsedPrice,
+            notes: notes.trim(),
+            turnstileToken,
+          }),
+        });
+
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const message =
+            data?.message ||
+            (res.status === 429
+              ? "Rate limit reached. Please wait before submitting again."
+              : "Could not submit your proposal. Please retry.");
+          setSubmitError(message);
+          setTurnstileError(message);
+          setTurnstileResetSignal((s) => s + 1);
+          toast.error(message);
+          return;
+        }
+
+        const payload = {
+          email: check.emailToUse,
+          links: check.parsedLinks,
+          price: check.parsedPrice,
+        };
+        setLastSubmitted(payload);
+        setSubmitted(true);
+        setShowTurnstile(false);
+        setFieldErrors({});
+        setSubmitError(null);
+        setTurnstileError(null);
+        toast.success("Custom pricing proposal submitted!", {
+          description:
+            "Locked for this session while our team reviews your request.",
+        });
+        fireConfettiBurst({ count: 56, durationMs: 1450 });
+
+        try {
+          sessionStorage.setItem("xurl_proposal_session_locked", "true");
+          sessionStorage.setItem(
+            "xurl_proposal_session_payload",
+            JSON.stringify({
+              ...payload,
+              company: company.trim() || null,
+              notes: notes.trim() || null,
+              submittedAt: Date.now(),
+            })
+          );
+        } catch {
+          // Ignore storage errors
+        }
+
+        void fetchUserProposals();
+      } catch {
+        const msg =
+          "Network error while sending proposal. Your inputs are saved — please retry.";
+        setSubmitError(msg);
+        setTurnstileError(msg);
+        setTurnstileResetSignal((s) => s + 1);
+        toast.error(msg);
+      } finally {
+        setSubmitting(false);
+      }
+    },
+    [validateForm, user, getIdToken, company, notes, fetchUserProposals]
+  );
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (submitted || submitting) {
       toast.info("Proposal already submitted for this session.");
       return;
     }
-    const emailToUse = (email.trim() || user?.email || "").toLowerCase();
-    if (!emailToUse || !emailToUse.includes("@")) {
-      toast.error("Please enter a valid email address.");
-      return;
-    }
-    if (numericLinks < 1) {
-      toast.error("Please specify how many permanent links you need.");
-      return;
-    }
-    if (numericPrice < 1) {
-      toast.error("Please enter a proposed monthly budget in INR (₹).");
-      return;
-    }
 
-    setSubmitting(true);
-    try {
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      if (user) {
-        const token = await getIdToken();
-        if (token) headers.Authorization = `Bearer ${token}`;
-      }
-
-      const res = await fetchWithTimeout("/api/custom-pricing-request", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          email: emailToUse,
-          companyName: company.trim() || null,
-          linksNeeded: numericLinks,
-          apiQuotaNeeded: numericApiCalls || 10_000,
-          proposedPriceINR: numericPrice,
-          notes: notes.trim(),
-        }),
-      });
-
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        if (res.status === 429) {
-          toast.error(data?.message || "Rate limit reached. Please wait before submitting again.");
-        } else {
-          toast.error(data?.message || "Could not submit your proposal. Please try again.");
-        }
-        return;
-      }
-
-      const payload = {
-        email: emailToUse,
-        links: numericLinks,
-        price: numericPrice,
+    const check = validateForm();
+    if (!check.valid) {
+      setFieldErrors(check.errors);
+      setShakeCount((c) => c + 1);
+      const firstKey = Object.keys(check.errors)[0] as keyof ProposalFieldErrors;
+      const firstMsg = check.errors[firstKey];
+      if (firstMsg) toast.error(firstMsg);
+      const focusMap: Record<keyof ProposalFieldErrors, string> = {
+        email: "custom-pricing-email",
+        company: "custom-pricing-company",
+        links: "custom-pricing-links",
+        apiCalls: "custom-pricing-api",
+        proposedPrice: "custom-pricing-budget",
+        notes: "custom-pricing-notes",
       };
-      setLastSubmitted(payload);
-      setSubmitted(true);
-      toast.success("Custom pricing proposal submitted!", {
-        description:
-          "Locked for this session while our team reviews your request.",
-      });
-      fireConfettiBurst({ count: 56, durationMs: 1450 });
-
-      try {
-        sessionStorage.setItem("xurl_proposal_session_locked", "true");
-        sessionStorage.setItem(
-          "xurl_proposal_session_payload",
-          JSON.stringify({
-            ...payload,
-            company: company.trim() || null,
-            notes: notes.trim() || null,
-            submittedAt: Date.now(),
-          })
-        );
-      } catch {
-        // Ignore storage errors
-      }
-
-      void fetchUserProposals();
-    } catch {
-      toast.error("Network error while submitting proposal. Please try again.");
-    } finally {
-      setSubmitting(false);
+      document.getElementById(focusMap[firstKey])?.focus();
+      return;
     }
+
+    setFieldErrors({});
+    setSubmitError(null);
+    setTurnstileError(null);
+
+    if (showTurnstile) {
+      setTurnstileResetSignal((s) => s + 1);
+    } else {
+      setShowTurnstile(true);
+    }
+  };
+
+  const handleRetryVerification = () => {
+    setSubmitError(null);
+    setTurnstileError(null);
+    setShowTurnstile(true);
+    setTurnstileResetSignal((s) => s + 1);
   };
 
   return (
@@ -649,12 +790,14 @@ export function CustomPricingSection({
               ) : (
                 <motion.form
                   key="form"
+                  noValidate
                   onSubmit={handleSubmit}
                   initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
                   transition={{ duration: 0.22 }}
                   className="space-y-3.5"
+                  data-shake={shakeCount || undefined}
                 >
                   {/* Quick Enterprise Presets (compact) */}
                   <div className="space-y-2">
@@ -736,12 +879,28 @@ export function CustomPricingSection({
                       <input
                         id="custom-pricing-email"
                         type="email"
+                        autoComplete="email"
+                        inputMode="email"
                         required
+                        aria-invalid={Boolean(fieldErrors.email)}
+                        aria-describedby={fieldErrors.email ? "custom-pricing-email-err" : undefined}
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          clearFieldError("email");
+                        }}
                         placeholder="you@company.com"
-                        className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:ring-2 transition-colors ${
+                          fieldErrors.email
+                            ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
+                            : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
+                        }`}
                       />
+                      {fieldErrors.email ? (
+                        <p id="custom-pricing-email-err" className="text-[11px] text-red-600 dark:text-red-400">
+                          {fieldErrors.email}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="space-y-1">
                       <label
@@ -753,11 +912,27 @@ export function CustomPricingSection({
                       <input
                         id="custom-pricing-company"
                         type="text"
+                        autoComplete="organization"
+                        maxLength={100}
+                        aria-invalid={Boolean(fieldErrors.company)}
+                        aria-describedby={fieldErrors.company ? "custom-pricing-company-err" : undefined}
                         value={company}
-                        onChange={(e) => setCompany(e.target.value)}
+                        onChange={(e) => {
+                          setCompany(e.target.value);
+                          clearFieldError("company");
+                        }}
                         placeholder="Acme Corp"
-                        className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:ring-2 transition-colors ${
+                          fieldErrors.company
+                            ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
+                            : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
+                        }`}
                       />
+                      {fieldErrors.company ? (
+                        <p id="custom-pricing-company-err" className="text-[11px] text-red-600 dark:text-red-400">
+                          {fieldErrors.company}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -773,15 +948,28 @@ export function CustomPricingSection({
                       <input
                         id="custom-pricing-links"
                         type="number"
+                        inputMode="numeric"
                         min={1}
                         required
+                        aria-invalid={Boolean(fieldErrors.links)}
+                        aria-describedby={fieldErrors.links ? "custom-pricing-links-err" : undefined}
                         value={links}
                         onChange={(e) => {
                           setLinks(e.target.value);
                           setActivePreset(null);
+                          clearFieldError("links");
                         }}
-                        className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:ring-2 transition-colors ${
+                          fieldErrors.links
+                            ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
+                            : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
+                        }`}
                       />
+                      {fieldErrors.links ? (
+                        <p id="custom-pricing-links-err" className="text-[11px] text-red-600 dark:text-red-400">
+                          {fieldErrors.links}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <label
@@ -793,14 +981,27 @@ export function CustomPricingSection({
                       <input
                         id="custom-pricing-api"
                         type="number"
+                        inputMode="numeric"
                         min={0}
+                        aria-invalid={Boolean(fieldErrors.apiCalls)}
+                        aria-describedby={fieldErrors.apiCalls ? "custom-pricing-api-err" : undefined}
                         value={apiCalls}
                         onChange={(e) => {
                           setApiCalls(e.target.value);
                           setActivePreset(null);
+                          clearFieldError("apiCalls");
                         }}
-                        className="w-full h-10 sm:h-9 px-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                        className={`w-full h-11 sm:h-9 px-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] tabular-nums text-[var(--ovs-ink)] outline-none focus-visible:ring-2 transition-colors ${
+                          fieldErrors.apiCalls
+                            ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
+                            : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
+                        }`}
                       />
+                      {fieldErrors.apiCalls ? (
+                        <p id="custom-pricing-api-err" className="text-[11px] text-red-600 dark:text-red-400">
+                          {fieldErrors.apiCalls}
+                        </p>
+                      ) : null}
                     </div>
                     <div className="min-w-0 space-y-1">
                       <label
@@ -822,16 +1023,29 @@ export function CustomPricingSection({
                         <input
                           id="custom-pricing-budget"
                           type="number"
+                          inputMode="numeric"
                           min={1}
                           required
+                          aria-invalid={Boolean(fieldErrors.proposedPrice)}
+                          aria-describedby={fieldErrors.proposedPrice ? "custom-pricing-budget-err" : undefined}
                           value={proposedPrice}
                           onChange={(e) => {
                             setProposedPrice(e.target.value);
                             setActivePreset(null);
+                            clearFieldError("proposedPrice");
                           }}
-                          className="w-full h-10 sm:h-9 pl-7 pr-3 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] font-semibold tabular-nums text-[var(--ovs-accent)] outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors"
+                          className={`w-full h-11 sm:h-9 pl-7 pr-3 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] font-semibold tabular-nums text-[var(--ovs-accent)] outline-none focus-visible:ring-2 transition-colors ${
+                            fieldErrors.proposedPrice
+                              ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
+                              : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
+                          }`}
                         />
                       </div>
+                      {fieldErrors.proposedPrice ? (
+                        <p id="custom-pricing-budget-err" className="text-[11px] text-red-600 dark:text-red-400">
+                          {fieldErrors.proposedPrice}
+                        </p>
+                      ) : null}
                     </div>
                   </div>
 
@@ -861,23 +1075,113 @@ export function CustomPricingSection({
                     <textarea
                       id="custom-pricing-notes"
                       rows={2}
+                      maxLength={1500}
+                      aria-invalid={Boolean(fieldErrors.notes)}
+                      aria-describedby={fieldErrors.notes ? "custom-pricing-notes-err" : undefined}
                       value={notes}
-                      onChange={(e) => setNotes(e.target.value)}
+                      onChange={(e) => {
+                        setNotes(e.target.value);
+                        clearFieldError("notes");
+                      }}
                       placeholder="Traffic details, SLA, or integration notes..."
-                      className="w-full h-[54px] px-3 py-2 rounded-lg border border-[var(--ovs-line)] bg-[var(--ovs-paper)]/75 text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:border-[var(--ovs-accent)] focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)]/20 transition-colors resize-none"
+                      className={`w-full h-[58px] px-3 py-2 rounded-lg border bg-[var(--ovs-paper)]/75 text-[14px] sm:text-[13px] text-[var(--ovs-ink)] placeholder:text-[var(--ovs-ink2)]/70 outline-none focus-visible:ring-2 transition-colors resize-none ${
+                        fieldErrors.notes
+                          ? "border-red-500 focus-visible:border-red-500 focus-visible:ring-red-500/20 xurl-input-shake"
+                          : "border-[var(--ovs-line)] focus-visible:border-[var(--ovs-accent)] focus-visible:ring-[var(--ovs-accent)]/20"
+                      }`}
                     />
+                    {fieldErrors.notes ? (
+                      <p id="custom-pricing-notes-err" className="text-[11px] text-red-600 dark:text-red-400">
+                        {fieldErrors.notes}
+                      </p>
+                    ) : null}
                   </div>
+
+                  {/* Dynamic zero-CLS Cloudflare Turnstile drawer (mounts only after valid submit click) */}
+                  <AnimatePresence initial={false}>
+                    {showTurnstile ? (
+                      <motion.div
+                        key="turnstile-drawer"
+                        initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: "auto" }}
+                        exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                        transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="pt-1 space-y-2">
+                          <TurnstileWidget
+                            action="custom_pricing_submit"
+                            resetSignal={turnstileResetSignal}
+                            onVerify={(token) => {
+                              void sendProposalPayload(token);
+                            }}
+                            onError={(msg) => {
+                              setTurnstileError(msg);
+                            }}
+                            onExpire={() => {
+                              setTurnstileError("Security check expired. Please verify again.");
+                            }}
+                          />
+                          {submitError || turnstileError ? (
+                            <div
+                              role="alert"
+                              className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-[12px] text-red-700 dark:text-red-300"
+                            >
+                              <span className="inline-flex items-center gap-1.5 min-w-0">
+                                <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+                                <span className="leading-snug">{submitError || turnstileError}</span>
+                              </span>
+                              <button
+                                type="button"
+                                onClick={handleRetryVerification}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-red-600 text-white text-[11px] font-semibold hover:opacity-90 transition-opacity cursor-pointer shrink-0"
+                              >
+                                <RotateCcw className="w-3 h-3" aria-hidden="true" />
+                                <span>Retry check</span>
+                              </button>
+                            </div>
+                          ) : null}
+                          <div className="flex items-center justify-between text-[11px] text-[var(--ovs-ink2)] px-0.5">
+                            <span>Protected by Cloudflare Turnstile · Your entries are held safely.</span>
+                            <button
+                              type="button"
+                              disabled={submitting}
+                              onClick={() => {
+                                setShowTurnstile(false);
+                                setTurnstileError(null);
+                                setSubmitError(null);
+                              }}
+                              className="inline-flex items-center gap-1 hover:text-[var(--ovs-ink)] transition-colors cursor-pointer disabled:opacity-50"
+                            >
+                              <X className="w-3 h-3" aria-hidden="true" />
+                              <span>Cancel</span>
+                            </button>
+                          </div>
+                        </div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
 
                   {/* Submit CTA */}
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="group w-full min-h-[44px] h-11 px-4 sm:px-6 rounded-full bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[13px] sm:text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ovs-card)]"
+                    className="group w-full min-h-[46px] sm:min-h-[44px] h-11 px-4 sm:px-6 rounded-full bg-[var(--ovs-ink)] text-[var(--ovs-paper)] text-[13px] sm:text-[13.5px] font-semibold inline-flex items-center justify-center gap-2 hover:opacity-90 transition-opacity cursor-pointer disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--ovs-accent)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--ovs-card)]"
                   >
                     {submitting ? (
                       <>
                         <BrandLoader size="xs" decorative />
                         <span>Submitting proposal…</span>
+                      </>
+                    ) : showTurnstile && (submitError || turnstileError) ? (
+                      <>
+                        <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                        <span>Retry Verification & Submit</span>
+                      </>
+                    ) : showTurnstile ? (
+                      <>
+                        <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+                        <span>Waiting for Security Check…</span>
                       </>
                     ) : (
                       <>

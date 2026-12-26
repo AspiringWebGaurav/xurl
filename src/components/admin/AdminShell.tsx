@@ -29,6 +29,7 @@ import { BrandLoader, BrandLoaderCard } from "@/components/ui/BrandLoader";
 import { useAuth } from "@/components/providers/AuthProvider";
 import { useTheme } from "@/components/providers/ThemeProvider";
 import { adminFetch } from "@/components/admin/admin-utils";
+import { APP_VERSION_TAG } from "@/lib/app-version";
 
 export const ADMIN_NAV_ITEMS = [
   { href: "/admin", label: "Dashboard", icon: Sparkles },
@@ -45,9 +46,92 @@ export const ADMIN_NAV_ITEMS = [
   { href: "/admin/purchase-history", label: "Purchases", icon: ClipboardList },
 ] as const;
 
+export type AdminBadgeTone = "amber" | "red" | "accent";
+
+export interface AdminNavBadgeMeta {
+  count: number;
+  tone: AdminBadgeTone;
+  label: string;
+}
+
+export interface AdminPendingCounts {
+  counts: Record<string, number>;
+  customPricingPending: number;
+  totalActionablePending: number;
+  refreshPendingCounts: () => Promise<void>;
+}
+
+const ADMIN_BADGE_TONES: Record<string, AdminBadgeTone> = {
+  "/admin": "amber",
+  "/admin/plans": "accent",
+  "/admin/offers": "accent",
+  "/admin/partial-offers": "accent",
+  "/admin/custom-pricing": "amber",
+  "/admin/promo-codes": "accent",
+  "/admin/grant-plan": "amber",
+  "/admin/bans": "amber",
+  "/admin/system-bans": "red",
+  "/admin/links": "accent",
+  "/admin/data-requests": "amber",
+  "/admin/purchase-history": "accent",
+};
+
+export function getAdminBadgeToneClass(tone: AdminBadgeTone): string {
+  if (tone === "amber") {
+    return "border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300";
+  }
+  if (tone === "red") {
+    return "border-[#ef4444]/40 bg-[#ef4444]/15 text-[#b91c1c] dark:text-[#fca5a5]";
+  }
+  return "border-[var(--ovs-accent)]/35 bg-[var(--ovs-accent)]/12 text-[var(--ovs-accent)]";
+}
+
+export function getAdminMobileBadgeToneClass(tone: AdminBadgeTone): string {
+  if (tone === "amber") return "bg-amber-500 text-white";
+  if (tone === "red") return "bg-[#dc2626] text-white";
+  return "bg-[var(--ovs-accent)] text-[var(--ovs-paper)]";
+}
+
+export function getAdminNavBadgeMeta(
+  href: string,
+  counts: Record<string, number>
+): AdminNavBadgeMeta | null {
+  const count = Number(counts[href] || 0);
+  if (!Number.isFinite(count) || count <= 0) return null;
+  const tone = ADMIN_BADGE_TONES[href] || "accent";
+  return {
+    count,
+    tone,
+    label: count > 99 ? "99+" : String(count),
+  };
+}
+
+const AdminPendingCountsContext = React.createContext<AdminPendingCounts>({
+  counts: {},
+  customPricingPending: 0,
+  totalActionablePending: 0,
+  refreshPendingCounts: async () => {},
+});
+
+export function useAdminPendingCounts() {
+  return React.useContext(AdminPendingCountsContext);
+}
+
+function formatBadgeCount(count: number): string {
+  return count > 99 ? "99+" : String(count);
+}
+
 // Module-level session cache so switching between /admin/* tabs is instant
 let cachedAdminSession: { uid: string; isAdmin: boolean; killSwitchActive: boolean; verifiedAt: number } | null = null;
+let cachedPendingCounts: {
+  uid: string;
+  counts: Record<string, number>;
+  customPricingPending: number;
+  totalActionablePending: number;
+  fetchedAt: number;
+} | null = null;
 const ADMIN_SESSION_TTL_MS = 5 * 60_000;
+const PENDING_COUNTS_TTL_MS = 60_000;
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -56,6 +140,57 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
   const [checkingAdmin, setCheckingAdmin] = React.useState(true);
   const [isAdmin, setIsAdmin] = React.useState(false);
+  const [countsMap, setCountsMap] = React.useState<Record<string, number>>({});
+  const [customPricingPending, setCustomPricingPending] = React.useState(0);
+  const [totalActionablePending, setTotalActionablePending] = React.useState(0);
+
+  const fetchPendingCounts = React.useCallback(
+    async (force = false) => {
+      if (!user) {
+        cachedPendingCounts = null;
+        setCountsMap({});
+        setCustomPricingPending(0);
+        setTotalActionablePending(0);
+        return;
+      }
+      if (
+        !force &&
+        cachedPendingCounts &&
+        cachedPendingCounts.uid === user.uid &&
+        Date.now() - cachedPendingCounts.fetchedAt < PENDING_COUNTS_TTL_MS
+      ) {
+        setCountsMap(cachedPendingCounts.counts);
+        setCustomPricingPending(cachedPendingCounts.customPricingPending);
+        setTotalActionablePending(cachedPendingCounts.totalActionablePending);
+        return;
+      }
+      try {
+        const res = await adminFetch<{
+          counts?: Record<string, number>;
+          customPricingPending?: number;
+          totalActionablePending?: number;
+        }>("/api/admin/pending-counts", getIdToken);
+        if (res.ok) {
+          const nextMap = res.data?.counts && typeof res.data.counts === "object" ? res.data.counts : {};
+          const cpCount = Math.max(0, Number(res.data?.customPricingPending ?? nextMap["/admin/custom-pricing"] ?? 0));
+          const totalCount = Math.max(0, Number(res.data?.totalActionablePending ?? nextMap["/admin"] ?? cpCount));
+          cachedPendingCounts = {
+            uid: user.uid,
+            counts: nextMap,
+            customPricingPending: cpCount,
+            totalActionablePending: totalCount,
+            fetchedAt: Date.now(),
+          };
+          setCountsMap(nextMap);
+          setCustomPricingPending(cpCount);
+          setTotalActionablePending(totalCount);
+        }
+      } catch {
+        // Non-fatal: keep last known badge counts
+      }
+    },
+    [user, getIdToken]
+  );
 
   // Kill switch 3-second press-and-hold state
   const [killSwitchActive, setKillSwitchActive] = React.useState(false);
@@ -143,6 +278,64 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
     window.addEventListener("systemKillSwitchUpdated", onKsUpdate);
     return () => window.removeEventListener("systemKillSwitchUpdated", onKsUpdate);
   }, []);
+
+  // Load pending notification counts once per admin session load (event-driven, zero polling)
+  React.useEffect(() => {
+    if (!isAdmin || !user) return;
+    queueMicrotask(() => {
+      void fetchPendingCounts(false);
+    });
+  }, [isAdmin, user, fetchPendingCounts]);
+
+  // Event-driven instant badge updates (on curate/reject/reopen or manual refresh)
+  React.useEffect(() => {
+    const onCountsUpdated = (e: Event) => {
+      const custom = e as CustomEvent<{
+        customPricingPending?: number;
+        counts?: Record<string, number>;
+        refresh?: boolean;
+      }>;
+      if (typeof custom?.detail?.customPricingPending === "number") {
+        const nextCp = Math.max(0, custom.detail.customPricingPending);
+        setCountsMap((prev) => {
+          const merged = { ...prev, "/admin/custom-pricing": nextCp };
+          const nextTotal =
+            (merged["/admin/custom-pricing"] || 0) +
+            (merged["/admin/bans"] || 0) +
+            (merged["/admin/data-requests"] || 0) +
+            (merged["/admin/grant-plan"] || 0);
+          merged["/admin"] = nextTotal;
+          setTotalActionablePending(nextTotal);
+          if (user) {
+            cachedPendingCounts = {
+              uid: user.uid,
+              counts: merged,
+              customPricingPending: nextCp,
+              totalActionablePending: nextTotal,
+              fetchedAt: Date.now(),
+            };
+          }
+          return merged;
+        });
+        setCustomPricingPending(nextCp);
+      } else {
+        void fetchPendingCounts(true);
+      }
+    };
+    window.addEventListener("adminPendingCountsUpdated", onCountsUpdated);
+    return () =>
+      window.removeEventListener("adminPendingCountsUpdated", onCountsUpdated);
+  }, [user, fetchPendingCounts]);
+
+  const pendingCountsValue = React.useMemo<AdminPendingCounts>(
+    () => ({
+      counts: countsMap,
+      customPricingPending,
+      totalActionablePending,
+      refreshPendingCounts: () => fetchPendingCounts(true),
+    }),
+    [countsMap, customPricingPending, totalActionablePending, fetchPendingCounts]
+  );
 
   React.useEffect(() => {
     return () => {
@@ -232,6 +425,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const isLoading = authLoading || checkingAdmin;
 
   return (
+    <AdminPendingCountsContext.Provider value={pendingCountsValue}>
     <div className="min-h-svh flex flex-col bg-[var(--ovs-paper)] text-[var(--ovs-ink)]">
       {/* Sticky glass header */}
       <header className="sticky top-0 z-40 px-3 sm:px-5 pt-2.5 pb-2 border-b border-[var(--ovs-line)] bg-[var(--ovs-paper)]/85 backdrop-blur-xl">
@@ -252,6 +446,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {isAdmin && totalActionablePending > 0 ? (
+              <Link
+                href={customPricingPending > 0 ? "/admin/custom-pricing" : "/admin"}
+                aria-label={`${totalActionablePending} pending admin item${totalActionablePending === 1 ? "" : "s"}`}
+                className="inline-flex h-9 items-center gap-1.5 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 sm:px-3 text-xs font-semibold text-amber-700 dark:text-amber-300 hover:bg-amber-500/20 transition-colors shrink-0"
+              >
+                <span className="relative flex h-2 w-2 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-amber-500" />
+                </span>
+                <span className="tabular-nums">{formatBadgeCount(totalActionablePending)}</span>
+                <span className="hidden md:inline">pending</span>
+              </Link>
+            ) : null}
+
             <Link
               href="/dashboard"
               className="inline-flex h-9 items-center gap-1.5 rounded-full border border-[var(--ovs-line)] px-3.5 text-xs font-medium text-[var(--ovs-ink2)] hover:text-[var(--ovs-ink)] hover:bg-[var(--ovs-ink)]/5 transition-colors"
@@ -412,7 +621,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 Control Center
               </p>
               <p className="mt-0.5 text-xs text-[var(--ovs-ink2)]">
-                v0.0.1 · Server-verified session
+                {APP_VERSION_TAG} · Server-verified session
               </p>
             </div>
 
@@ -449,7 +658,19 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                         active ? "text-[var(--ovs-accent)]" : ""
                       }`}
                     />
-                    <span className="relative z-10 truncate">{item.label}</span>
+                    <span className="relative z-10 truncate flex-1">{item.label}</span>
+                    {(() => {
+                      const badge = getAdminNavBadgeMeta(item.href, countsMap);
+                      if (!badge) return null;
+                      return (
+                        <span
+                          aria-label={`${badge.count} items`}
+                          className={`relative z-10 ml-auto inline-flex min-w-[20px] h-5 items-center justify-center rounded-full border px-1.5 text-[11px] font-bold tabular-nums shrink-0 ${getAdminBadgeToneClass(badge.tone)}`}
+                        >
+                          {badge.label}
+                        </span>
+                      );
+                    })()}
                   </Link>
                 );
               })}
@@ -600,13 +821,25 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                   <Link
                     key={item.href}
                     href={item.href}
-                    className={`whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
+                    className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
                       active
                         ? "bg-[var(--ovs-ink)] text-[var(--ovs-paper)]"
                         : "border border-[var(--ovs-line)] bg-[var(--ovs-card)] text-[var(--ovs-ink2)]"
                     }`}
                   >
-                    {item.label}
+                    <span>{item.label}</span>
+                    {(() => {
+                      const badge = getAdminNavBadgeMeta(item.href, countsMap);
+                      if (!badge) return null;
+                      return (
+                        <span
+                          aria-label={`${badge.count} items`}
+                          className={`inline-flex min-w-[18px] h-[18px] items-center justify-center rounded-full px-1 text-[10px] font-bold tabular-nums shrink-0 ${getAdminMobileBadgeToneClass(badge.tone)}`}
+                        >
+                          {badge.label}
+                        </span>
+                      );
+                    })()}
                   </Link>
                 );
               })}
@@ -620,5 +853,6 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
         </div>
       )}
     </div>
+    </AdminPendingCountsContext.Provider>
   );
 }

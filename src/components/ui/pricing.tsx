@@ -452,6 +452,7 @@ export function Pricing({
 
       {/* Header */}
       <motion.div
+        data-pricing-anchor=""
         initial={prefersReducedMotion ? false : { opacity: 0, y: 18 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true, amount: "some" }}
@@ -528,7 +529,13 @@ export function Pricing({
           {rows.map((row, rowIdx) => (
             <div
               key={rowIdx}
-              className="grid grid-cols-3 gap-4 lg:gap-5 items-stretch"
+              className={`grid gap-4 lg:gap-5 items-stretch ${
+                row.length === 1
+                  ? "grid-cols-1 max-w-md mx-auto w-full"
+                  : row.length === 2
+                    ? "grid-cols-2 max-w-4xl mx-auto w-full"
+                    : "grid-cols-3"
+              }`}
             >
               {row.map((plan, index) => (
                 <DesktopPricingCard
@@ -536,7 +543,7 @@ export function Pricing({
                   plan={plan}
                   index={index}
                   currency={currency}
-                  isRowOneCenter={rowIdx === 0 && index === 1}
+                  isRowOneCenter={rowIdx === 0 && row.length === 3 && index === 1}
                   isTargeted={Boolean(highlightedPlanKey && plan.key === highlightedPlanKey)}
                   arrivalPulse={arrivalPulse}
                   prefersReducedMotion={prefersReducedMotion}
@@ -558,6 +565,7 @@ export function Pricing({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 sm:gap-5 items-stretch">
           {plans.map((plan, index) => {
             const featured = Boolean(plan.isPopular);
+            const isOrphanLast = plans.length % 2 === 1 && index === plans.length - 1;
             return (
               <motion.article
                 key={plan.key}
@@ -570,6 +578,8 @@ export function Pricing({
                   ease: [0.22, 1, 0.36, 1],
                 }}
                 className={`relative flex flex-col min-w-0 rounded-3xl p-5 sm:p-6 border ${
+                  isOrphanLast ? "sm:col-span-2 sm:max-w-md sm:mx-auto sm:w-full" : ""
+                } ${
                   featured
                     ? "bg-[var(--ovs-forest)] text-[#edf1e6] border-[var(--ovs-soft)]/50 shadow-[0_20px_50px_-24px_rgba(10,20,8,0.52)] ring-1 ring-[var(--ovs-soft)]/30"
                     : "bg-[var(--ovs-card)] text-[var(--ovs-ink)] border-[var(--ovs-line)] shadow-[0_10px_28px_-20px_rgba(16,21,13,0.2)]"
@@ -745,13 +755,35 @@ export function XurlPricingSection() {
     message: string;
   } | null>(null);
 
+  const [customPlans, setCustomPlans] = React.useState<
+    Array<{
+      id: string;
+      label: string;
+      description?: string;
+      priceINR: number;
+      limit: number;
+      ttlMs: number;
+      slugAllowed?: boolean;
+      apiAccess?: boolean;
+      apiQuotaTotal?: number;
+      badge?: string;
+      isPopular?: boolean;
+      isActive?: boolean;
+      features?: string[];
+    }>
+  >([]);
+
   React.useEffect(() => {
     let active = true;
     fetchWithTimeout("/api/config/public")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (active && data?.computedPlans) {
+        if (!active) return;
+        if (data?.computedPlans) {
           setPlanMap((prev) => ({ ...prev, ...data.computedPlans }));
+        }
+        if (Array.isArray(data?.config?.customPlans)) {
+          setCustomPlans(data.config.customPlans);
         }
       })
       .catch(() => {
@@ -915,8 +947,44 @@ export function XurlPricingSection() {
       basePlans.splice(1, 0, vipCard);
     }
 
+    // Append admin-created active custom plans cleanly into the responsive grid / carousel
+    const activeCustom = customPlans.filter((cp) => cp && cp.isActive !== false && cp.id);
+    for (const cp of activeCustom) {
+      const isFree = cp.priceINR <= 0;
+      const customFeatures =
+        Array.isArray(cp.features) && cp.features.length > 0
+          ? cp.features
+          : buildPlanFeatures({
+              limit: cp.limit,
+              ttlMs: cp.ttlMs ?? 0,
+              priceINR: cp.priceINR,
+              slugAllowed: cp.slugAllowed !== false,
+              label: cp.label,
+              badge: cp.badge,
+              apiAccess: cp.apiAccess !== false,
+              apiQuotaTotal: cp.apiQuotaTotal ?? 0,
+            });
+      basePlans.push({
+        key: cp.id,
+        name: cp.label,
+        price: convertPrice(cp.priceINR),
+        periodLabel: isFree ? "" : "one-time",
+        billingNote: isFree
+          ? "Free forever · No card required"
+          : "One-time payment · 30 days · No auto-renewal",
+        features: customFeatures,
+        description:
+          cp.description?.trim() ||
+          `Custom ${cp.label} plan with ${cp.limit.toLocaleString()} permanent links.`,
+        buttonText: isFree ? "Start Free" : `Get ${cp.label}`,
+        href: isFree ? "/app" : `/checkout?plan=${encodeURIComponent(cp.id)}`,
+        isPopular: Boolean(cp.isPopular),
+        badge: cp.badge,
+      });
+    }
+
     return basePlans;
-  }, [planMap, convertPrice, specialOffers, vipOffer, appliedPromoMeta, appliedPromoCode]);
+  }, [planMap, customPlans, convertPrice, specialOffers, vipOffer, appliedPromoMeta, appliedPromoCode]);
 
   const handleValidatePromo = async (e: React.FormEvent) => {
     e.preventDefault();

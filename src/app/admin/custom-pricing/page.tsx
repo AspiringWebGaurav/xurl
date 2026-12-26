@@ -56,7 +56,18 @@ export default function AdminCustomPricingPage() {
         toast.error(res.error || "Failed to load custom pricing requests");
         return;
       }
-      setRequests(Array.isArray(res.data.requests) ? res.data.requests : []);
+      const nextList = Array.isArray(res.data.requests) ? res.data.requests : [];
+      setRequests(nextList);
+      if (statusFilter === "pending" || statusFilter === "all") {
+        const pendingCount = nextList.filter(
+          (item) => String(item.status || "").toLowerCase() === "pending"
+        ).length;
+        window.dispatchEvent(
+          new CustomEvent("adminPendingCountsUpdated", {
+            detail: { customPricingPending: pendingCount },
+          })
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -102,6 +113,9 @@ export default function AdminCustomPricingPage() {
       toast.success(res.data?.message || `Proposal ${action}d`);
       setActiveId(null);
       await loadRequests();
+      window.dispatchEvent(
+        new CustomEvent("adminPendingCountsUpdated", { detail: { refresh: true } })
+      );
     } finally {
       setSubmitting(false);
     }

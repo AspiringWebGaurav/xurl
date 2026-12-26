@@ -521,3 +521,200 @@ html.xurl-theme-animating *::after {
   will-change: transform;
   animation: xurl-border-beam-spin 10s linear infinite;
 }
+
+/* ── Proto-Style Lenis Smooth Scroll & Glassfrost Navigation Choreography ── */
+
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+
+.lenis-stopped {
+  overflow: clip;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+.xurl-nav-fill {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  transform-origin: left center;
+  will-change: transform;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ovs-accent) 9%, transparent) 0%,
+    color-mix(in srgb, var(--ovs-soft) 24%, transparent) 100%
+  );
+}
+
+.dark .xurl-nav-fill,
+[data-scheme="dark"] .xurl-nav-fill {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ovs-soft) 10%, transparent) 0%,
+    color-mix(in srgb, var(--ovs-accent) 18%, transparent) 100%
+  );
+}
+
+.xurl-nav-rail {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  z-index: 1;
+  pointer-events: none;
+  transform-origin: left center;
+  will-change: transform;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ovs-accent) 65%, var(--ovs-ink)) 0%,
+    var(--ovs-accent) 100%
+  );
+}
+
+.dark .xurl-nav-rail,
+[data-scheme="dark"] .xurl-nav-rail {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--ovs-soft) 72%, var(--ovs-accent)) 0%,
+    var(--ovs-soft) 100%
+  );
+}
+
+.xurl-nav-progress-chip {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ovs-ink) 7%, transparent);
+  border: 1px solid var(--ovs-line);
+  font-family: var(--font-docs-mono), ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--ovs-ink);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.xurl-nav-progress-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ovs-accent);
+  flex-shrink: 0;
+}
+
+.dark .xurl-nav-progress-dot,
+[data-scheme="dark"] .xurl-nav-progress-dot {
+  background: var(--ovs-soft);
+}
+
+.xurl-nav-progress-section {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xurl-nav-progress-pct {
+  color: var(--ovs-ink2);
+  font-variant-numeric: tabular-nums;
+}
+
+.xurl-nav-top-hint {
+  color: var(--ovs-accent);
+  white-space: nowrap;
+}
+
+.dark .xurl-nav-top-hint,
+[data-scheme="dark"] .xurl-nav-top-hint {
+  color: var(--ovs-soft);
+}
+
+.xurl-nav-mark-hint {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: var(--ovs-accent);
+  color: var(--ovs-paper);
+  flex-shrink: 0;
+}
+
+.dark .xurl-nav-mark-hint,
+[data-scheme="dark"] .xurl-nav-mark-hint {
+  background: var(--ovs-soft);
+  color: #10150d;
+}
+
+.xurl-nav-mark-hint svg {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: xurl-nav-top-nudge 0.85s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes xurl-nav-top-nudge {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+/* Subtle train-station arrival settle when navbar transit halts */
+@keyframes xurl-station-settle {
+  0% {
+    opacity: 0.92;
+    transform: scale(0.994);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.is-station-arrived {
+  transform-origin: center top;
+  animation: xurl-station-settle 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (max-width: 760px) {
+  @keyframes xurl-station-settle {
+    0% {
+      opacity: 0.94;
+      transform: scale(0.997);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .xurl-nav-mark-hint svg,
+  .is-station-arrived {
+    animation: none !important;
+    transition: none !important;
+  }
+}

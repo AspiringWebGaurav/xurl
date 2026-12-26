@@ -6,6 +6,8 @@ import { AuthProvider } from "@/components/providers/AuthProvider";
 import { GlobalLoader } from "@/components/providers/GlobalLoader";
 import { CelebrationLayer } from "@/components/providers/CelebrationLayer";
 import { SpecialOfferAnnouncementBar } from "@/components/offers/SpecialOfferAnnouncementBar";
+import { ScrollChoreography } from "@/components/motion/ScrollChoreography";
+import { AscendProgressPill } from "@/components/motion/AscendProgressPill";
 import { KillSwitchGuard } from "@/components/layout/KillSwitchGuard";
 import { BanGuard } from "@/components/layout/BanGuard";
 import { seo } from "@/lib/seo";
@@ -159,9 +161,11 @@ export default function RootLayout({
       <body suppressHydrationWarning className="bg-[var(--ovs-paper)] text-[var(--ovs-ink)] antialiased">
         <ThemeProvider>
           <AuthProvider>
+            <ScrollChoreography />
             <GlobalLoader />
             <SpecialOfferAnnouncementBar />
             <CelebrationLayer />
+            <AscendProgressPill />
             <KillSwitchGuard>
               <BanGuard>{children}</BanGuard>
             </KillSwitchGuard>

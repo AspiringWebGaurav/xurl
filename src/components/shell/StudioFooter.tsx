@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronUp } from "lucide-react";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { APP_VERSION_TAG } from "@/lib/app-version";
 
 interface FooterLinkItem {
   href: string;
@@ -142,7 +143,7 @@ export function StudioFooter({
           <BrandMark className="w-4 h-4 text-[var(--ovs-accent)]" />
           <span className="font-semibold tracking-tight text-[13.5px]">XURL</span>
           <span className="font-mono text-[11px] text-[var(--ovs-ink2)] opacity-80">
-            v0.0.1
+            {APP_VERSION_TAG}
           </span>
         </Link>
 
