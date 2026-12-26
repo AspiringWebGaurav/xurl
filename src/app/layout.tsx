@@ -49,9 +49,10 @@ export const metadata: Metadata = {
   icons: {
     icon: [
       { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/favicon.ico", sizes: "16x16 32x32 48x48", type: "image/x-icon" },
       { url: "/icon", type: "image/png", sizes: "32x32" },
     ],
-    shortcut: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    shortcut: [{ url: "/favicon.ico", type: "image/x-icon" }],
     apple: [{ url: "/apple-icon", type: "image/png", sizes: "180x180" }],
   },
   ...(gscVerification ? { verification: { google: gscVerification } } : {}),
