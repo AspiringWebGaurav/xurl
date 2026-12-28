@@ -239,7 +239,10 @@ export function AppShell({
 
           {/* Desktop nav */}
           <nav className="relative z-10 hidden lg:flex items-center gap-1" aria-label="Primary">
-            {NAV_ITEMS.map((item) => {
+            {[
+              ...NAV_ITEMS,
+              ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: Shield }] : []),
+            ].map((item) => {
               const active = isActive(item.href);
               return (
                 <Link

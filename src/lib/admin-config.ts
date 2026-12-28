@@ -20,12 +20,24 @@ const cyrb53 = (str: string, seed = 0): number => {
     return 4294967296 * (2097151 & h2) + (h1 >>> 0);
 };
 
+const stripWrappingQuotes = (value: string): string => {
+    const trimmed = value.trim();
+    if (
+        trimmed.length >= 2 &&
+        ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+            (trimmed.startsWith("'") && trimmed.endsWith("'")))
+    ) {
+        return trimmed.slice(1, -1).trim();
+    }
+    return trimmed;
+};
+
 export function getAdminHashes(): number[] {
-    const raw = process.env.ADMIN_EMAIL_HASHES || "";
+    const raw = stripWrappingQuotes(process.env.ADMIN_EMAIL_HASHES || "");
     if (!raw) return [];
     return raw
         .split(",")
-        .map((v) => Number(v.trim()))
+        .map((v) => Number(stripWrappingQuotes(v)))
         .filter((n) => Number.isFinite(n) && n > 0);
 }
 
@@ -33,17 +45,18 @@ export function isAdminEmail(email: string | null | undefined): boolean {
     if (!email) {
         return false;
     }
-    const cleanEmail = email.toLowerCase().trim();
+    const cleanEmail = stripWrappingQuotes(email).toLowerCase();
 
     // Dynamic environment override support (single or comma-separated emails)
     const envAdmins = [process.env.ADMIN_EMAIL, process.env.ADMIN_EMAILS]
-        .filter(Boolean)
+        .filter((v): v is string => Boolean(v && v.trim()))
+        .map((v) => stripWrappingQuotes(v))
         .join(",");
     if (envAdmins) {
         const allowed = envAdmins
             .toLowerCase()
             .split(",")
-            .map((e) => e.trim())
+            .map((e) => stripWrappingQuotes(e))
             .filter(Boolean);
         if (allowed.includes(cleanEmail)) {
             return true;

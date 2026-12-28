@@ -2,32 +2,35 @@ import crypto from "crypto";
 
 const API_KEY_PREFIX = "xurl_sk_live_";
 
+let warnedMissingEncryptionSecret = false;
+
 function getEncryptionSecret(): string {
     const primary = process.env.API_KEY_ENCRYPTION_SECRET?.trim();
     if (primary) {
         return primary;
     }
 
-    if (process.env.NODE_ENV === "production") {
+    const fallback =
+        process.env.RAZORPAY_WEBHOOK_SECRET?.trim() ||
+        process.env.RAZORPAY_KEY_SECRET?.trim() ||
+        process.env.CRON_SECRET?.trim() ||
+        process.env.CLEANUP_SECRET?.trim() ||
+        process.env.FIREBASE_PRIVATE_KEY?.trim();
+
+    if (!fallback) {
         throw new Error(
-            "API_KEY_ENCRYPTION_SECRET must be configured in production for API key encryption."
+            "API_KEY_ENCRYPTION_SECRET is not configured and no server secret fallback is available."
         );
     }
 
-    const devFallback =
-        process.env.RAZORPAY_WEBHOOK_SECRET ||
-        process.env.RAZORPAY_KEY_SECRET ||
-        process.env.CRON_SECRET ||
-        process.env.CLEANUP_SECRET ||
-        process.env.FIREBASE_PRIVATE_KEY;
-
-    if (!devFallback) {
-        throw new Error(
-            "API_KEY_ENCRYPTION_SECRET is not configured. Set it in .env.local before encrypting or decrypting API keys."
+    if (!warnedMissingEncryptionSecret && process.env.NODE_ENV === "production") {
+        warnedMissingEncryptionSecret = true;
+        console.warn(
+            "[api-crypto] API_KEY_ENCRYPTION_SECRET is not set; deriving encryption key from existing server-only secret fallback. Set API_KEY_ENCRYPTION_SECRET in Vercel for dedicated key isolation."
         );
     }
 
-    return devFallback;
+    return `xurl_api_key_v1:${fallback}`;
 }
 
 function getEncryptionKey(): Buffer {

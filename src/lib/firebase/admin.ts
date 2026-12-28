@@ -1,29 +1,31 @@
-import { createRequire } from "node:module";
 import { getApps, initializeApp, cert, type App } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
 import { getAuth, type Auth } from "firebase-admin/auth";
 
-const FIRESTORE_SCOPES = [
-    "https://www.googleapis.com/auth/cloud-platform",
-    "https://www.googleapis.com/auth/datastore",
-];
+function stripWrappingQuotes(value: string): string {
+    const trimmed = value.trim();
+    if (
+        trimmed.length >= 2 &&
+        ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+            (trimmed.startsWith("'") && trimmed.endsWith("'")))
+    ) {
+        return trimmed.slice(1, -1).trim();
+    }
+    return trimmed;
+}
 
 function getNormalizedCredentials() {
-    const projectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
-    const clientEmail = process.env.FIREBASE_CLIENT_EMAIL;
-    let privateKey = process.env.FIREBASE_PRIVATE_KEY;
+    const rawProjectId = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || process.env.FIREBASE_PROJECT_ID;
+    const rawClientEmail = process.env.FIREBASE_CLIENT_EMAIL;
+    const rawPrivateKey = process.env.FIREBASE_PRIVATE_KEY;
 
-    if (!projectId || !clientEmail || !privateKey) {
+    if (!rawProjectId || !rawClientEmail || !rawPrivateKey) {
         return null;
     }
 
-    // Strip accidental enclosing quotes from Vercel / .env files
-    if (
-        (privateKey.startsWith('"') && privateKey.endsWith('"')) ||
-        (privateKey.startsWith("'") && privateKey.endsWith("'"))
-    ) {
-        privateKey = privateKey.slice(1, -1);
-    }
+    const projectId = stripWrappingQuotes(rawProjectId);
+    const clientEmail = stripWrappingQuotes(rawClientEmail);
+    let privateKey = stripWrappingQuotes(rawPrivateKey);
 
     // Normalize escaped newlines and CRLF
     privateKey = privateKey.replace(/\\n/g, "\n").replace(/\r\n/g, "\n");
@@ -31,10 +33,16 @@ function getNormalizedCredentials() {
     return { projectId, clientEmail, privateKey };
 }
 
-function initializeFirebaseAdmin(): App | null {
+let cachedApp: App | null = null;
+let firestoreInstance: Firestore | null = null;
+
+function getFirebaseAdminApp(): App | null {
+    if (cachedApp) return cachedApp;
+
     const existing = getApps();
     if (existing.length) {
-        return existing[0]!;
+        cachedApp = existing[0]!;
+        return cachedApp;
     }
 
     const creds = getNormalizedCredentials();
@@ -44,68 +52,27 @@ function initializeFirebaseAdmin(): App | null {
     }
 
     try {
-        return initializeApp({
+        cachedApp = initializeApp({
             credential: cert({
                 projectId: creds.projectId,
                 clientEmail: creds.clientEmail,
                 privateKey: creds.privateKey,
             }),
         });
+        return cachedApp;
     } catch (error) {
         console.error("Firebase admin initialization error:", error);
         return null;
     }
 }
 
-// Initialize on module load if credentials are valid
-const defaultApp = initializeFirebaseAdmin();
-
-let firestoreInstance: Firestore | null = null;
-
-function createFirestoreWithAuth(creds: { projectId: string; clientEmail: string; privateKey: string }): Firestore | null {
-    try {
-        const require = createRequire(import.meta.url);
-        const { Firestore: GoogleCloudFirestore } = require("@google-cloud/firestore") as {
-            Firestore: new (settings: Record<string, unknown>) => Firestore;
-        };
-        const { GoogleAuth, JWT } = require("google-auth-library") as {
-            GoogleAuth: new (opts: Record<string, unknown>) => unknown;
-            JWT: new (opts: Record<string, unknown>) => unknown;
-        };
-
-        // firebase-admin@14.7.0 passes deprecated `{ credentials }` into @google-cloud/firestore,
-        // triggering google-auth-library@11's deprecation warning. Use `auth` + `JWT` directly.
-        const authClient = new JWT({
-            email: creds.clientEmail,
-            key: creds.privateKey,
-            scopes: FIRESTORE_SCOPES,
-        });
-        const auth = new GoogleAuth({ authClient });
-
-        return new GoogleCloudFirestore({
-            projectId: creds.projectId,
-            auth,
-            ignoreUndefinedProperties: true,
-        });
-    } catch {
-        return null;
-    }
-}
-
 function getFirestoreDb(): Firestore {
     if (firestoreInstance) return firestoreInstance;
-    const app = defaultApp || initializeFirebaseAdmin();
+    const app = getFirebaseAdminApp();
     if (!app) {
         throw new Error(
             "Firebase Admin Firestore is not initialized. Please ensure NEXT_PUBLIC_FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY are set."
         );
-    }
-
-    const creds = getNormalizedCredentials();
-    const directDb = creds ? createFirestoreWithAuth(creds) : null;
-    if (directDb) {
-        firestoreInstance = directDb;
-        return directDb;
     }
 
     const db = getFirestore(app);
@@ -130,7 +97,7 @@ export const adminDb: Firestore = new Proxy({} as Firestore, {
 // Proxied Auth accessor
 export const adminAuth: Auth = new Proxy({} as Auth, {
     get(_target, prop) {
-        const app = defaultApp || initializeFirebaseAdmin();
+        const app = getFirebaseAdminApp();
         if (!app) {
             throw new Error(
                 "Firebase Admin Auth is not initialized. Please ensure NEXT_PUBLIC_FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, and FIREBASE_PRIVATE_KEY are set."
