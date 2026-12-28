@@ -243,12 +243,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             ksActive = Boolean(ks.data?.state?.active);
           }
         }
-        cachedAdminSession = {
-          uid: user.uid,
-          isAdmin: ok,
-          killSwitchActive: ksActive,
-          verifiedAt: Date.now(),
-        };
+        if (ok || res.status === 403) {
+          cachedAdminSession = {
+            uid: user.uid,
+            isAdmin: ok,
+            killSwitchActive: ksActive,
+            verifiedAt: Date.now(),
+          };
+        } else {
+          cachedAdminSession = null;
+        }
         if (active) {
           setIsAdmin(ok);
           setKillSwitchActive(ksActive);
